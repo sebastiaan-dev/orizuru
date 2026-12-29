@@ -9,7 +9,7 @@ import PDFKit
 @MainActor
 enum Remote {
     struct Order: Decodable, Sendable {
-        enum Act: String, Decodable { case look, size, press, type, key, menu, bring, words, export, picture, quit }
+        enum Act: String, Decodable { case look, front, size, press, type, key, menu, bring, words, export, picture, quit }
         var act: Act
         var text: String?
         var number: Int?
@@ -95,6 +95,9 @@ enum Remote {
         guard let window = pressed.flatMap({ $0.isVisible ? $0 : nil }) ?? shown.first else { return Reply(problem: "There's no window.") }
         switch order.act {
         case .look: return Reply(elements: look())
+        case .front:
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
         case .size: window.setContentSize(NSSize(width: order.x ?? 1180, height: order.y ?? 740))
         case .press:
             guard let x = order.x, let y = order.y else { return Reply(problem: "Where?") }

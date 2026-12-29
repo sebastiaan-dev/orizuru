@@ -46,6 +46,8 @@ final class App {
         }
         guard let found else { throw Lost(description: "Cairn didn't start.") }
         wire = Wire(socket: found)
+        // On GitHub nobody is using the machine, so there it can really be in front.
+        if ProcessInfo.processInfo.environment["CI"] != nil { try order(Order(act: "front")) }
         try order(Order(act: "size", x: 1180, y: 740))
     }
 
