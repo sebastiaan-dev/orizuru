@@ -131,10 +131,13 @@ extension View {
     /// quick the Mac is, so this asks until it's true.
     func takesKeyboard(_ focus: FocusState<Bool>.Binding, each time: Int = 0) -> some View {
         task(id: time) {
+            guard !focus.wrappedValue else { return }
+            let before = NSApp.keyWindow?.fieldWithKeyboard
             for _ in 0..<40 {
                 focus.wrappedValue = true
                 try? await Task.sleep(for: .milliseconds(50))
-                if Task.isCancelled || NSApp.keyWindow?.firstResponder is NSText { return }
+                if Task.isCancelled { return }
+                if let now = NSApp.keyWindow?.fieldWithKeyboard, now !== before { return }
                 focus.wrappedValue = false
                 await Task.yield()
             }
@@ -144,6 +147,14 @@ extension View {
     /// Clicking the empty space around a text stops editing it.
     func clickAwayToFinish() -> some View {
         contentShape(.rect).onPress { NSApp.windows.first { $0.firstResponder is NSTextView }?.makeFirstResponder(nil) }
+    }
+}
+
+extension NSWindow {
+    /// The text that's being edited. All fields in a window share one editor, which works for one of them at a time.
+    var fieldWithKeyboard: NSObject? {
+        guard let text = firstResponder as? NSText else { return nil }
+        return text.isFieldEditor ? text.delegate as? NSObject ?? text : text
     }
 }
 

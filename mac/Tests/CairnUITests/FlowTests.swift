@@ -11,7 +11,7 @@ import Testing
     private func addStones(_ app: App) async throws {
         try await app.press("Add a paper", "Button")
         try await app.see("Paste a link or DOI, or type a title")
-        try await app.type("10.5555/stones")
+        try await app.type("10.5555/stones", in: "Paste a link")
         try await app.press("Rockwell and Pebble")
         try await app.see("Journal of Trails, 7, 2024")
         try await app.see("Read, R", "Button")
@@ -25,7 +25,7 @@ import Testing
             try await app.press("All papers", "Button")
             try await app.press("Add", "Button")
             try await app.see("Paste a link or DOI, or type a title")
-            try await app.type("https://doi.org/10.5555/stones")
+            try await app.type("https://doi.org/10.5555/stones", in: "Paste a link")
             try await app.press("In your library")
             try await app.see("Already in your library")
         }
@@ -35,13 +35,13 @@ import Testing
         try await App.use { app in
             try await addStones(app)
             try await app.press("What do you make of it?")
-            try await app.type("Try this **at home**")
+            try await app.type("Try this **at home**", in: "What do you make of it?")
             try await app.key("Escape")
             try await app.see("Try this at home")
             // Finished text can be picked up again.
             try await app.press("Try this at home")
             try await app.see("Try this **at home**")
-            try await app.type("Soon. ")
+            try await app.type("Soon. ", in: "What do you make of it?")
             try await app.key("Escape")
             try await app.see("Soon. ")
         }
@@ -59,7 +59,7 @@ import Testing
             // A press on it brings up its own bar.
             try await app.press(words: "stones hold")
             try await app.press("Add a comment")
-            try await app.type("Really?")
+            try await app.type("Really?", in: "Add a comment")
             try await app.key("Escape")
             try await app.gone("Delete")
             try await app.see("Really?")
@@ -144,7 +144,7 @@ import Testing
             try await app.press("Search", "Button")
             try await app.see("Search or run a command")
             // Only the PDF says this.
-            try await app.type("wide base matters")
+            try await app.type("wide base matters", in: "Search or run a command")
             try await app.press("page says that a wide base matters", "Button")
             try await app.see("2 of 2")
         }
@@ -154,7 +154,7 @@ import Testing
         try await App.use { app in
             try await app.press("New Collection", "Button")
             try await app.see("Create", "Button")
-            try await app.type("Trails")
+            try await app.type("Trails", in: "Name")
             try await app.key("Return")
             try await app.see("Nothing in here yet")
             try await addStones(app)
@@ -168,7 +168,7 @@ import Testing
             try app.menu("Settings…")
             try await app.press("General", "Button")
             try await app.press("Paste your key")
-            try await app.type("not-a-real-key-1234")
+            try await app.type("not-a-real-key-1234", in: "Paste your key")
             try await app.press("Use Key")
             try await app.see("It works. 987 of today's 1,000 searches are left.")
             try await app.see("1234")

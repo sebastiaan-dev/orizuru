@@ -106,15 +106,16 @@ final class App {
         try order(Order(act: "press", number: found.window, x: found.x + found.width * across, y: found.y + found.height / 2))
     }
 
-    func type(_ text: String, _ place: SourceLocation = #_sourceLocation) async throws {
+    /// Types into the field with this label, once that has the keyboard.
+    func type(_ text: String, in field: String, _ place: SourceLocation = #_sourceLocation) async throws {
         // A field that just appeared needs a moment before it has the keyboard.
         var focus = ""
         for _ in 0..<50 {
             focus = try order(Order(act: "focus")).text ?? ""
-            if focus == "text" { break }
+            if focus.contains(field) { break }
             try await Task.sleep(for: .milliseconds(100))
         }
-        guard focus == "text" else { Issue.record("There's nowhere to type: the keyboard is with \(focus).", sourceLocation: place); throw Lost(description: "There's nowhere to type.") }
+        guard focus.contains(field) else { Issue.record("“\(field)” doesn't have the keyboard, but \(focus) does.", sourceLocation: place); throw Lost(description: "“\(field)” doesn't have the keyboard.") }
         try await Task.sleep(for: .milliseconds(250))
         try order(Order(act: "type", text: text))
     }

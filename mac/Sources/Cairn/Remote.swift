@@ -98,8 +98,10 @@ enum Remote {
         case .front:
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
-        // What the keys go to. Text fields share one editor.
-        case .focus: return Reply(text: window.firstResponder is NSText ? "text" : window.firstResponder.map { "\(type(of: $0))" } ?? "nothing")
+        // The field the keys go to, by its label or the words in it while it's empty.
+        case .focus:
+            let field = window.fieldWithKeyboard as AnyObject?, words = [field?.accessibilityLabel?(), field?.accessibilityPlaceholderValue?()].lazy.compactMap { $0 as String? }.first { !$0.isEmpty }
+            return Reply(text: words ?? window.firstResponder.map { "\(type(of: $0))" } ?? "nothing")
         case .size: window.setContentSize(NSSize(width: order.x ?? 1180, height: order.y ?? 740))
         case .press:
             guard let x = order.x, let y = order.y else { return Reply(problem: "Where?") }
