@@ -496,7 +496,7 @@ private struct HighlightBar: View {
             }
             .buttonStyle(IconPress())
             TextField("Add a comment", text: $comment, axis: .vertical).textFieldStyle(.plain).font(.system(size: 13)).lineLimit(1...6).focused($focused)
-                .onSubmit { _ = reader.cancel() }.padding(.horizontal, 7).padding(.bottom, 7)
+                .onSubmit { _ = reader.cancel() }.onExitCommand { _ = reader.cancel() }.padding(.horizontal, 7).padding(.bottom, 7)
         }
         .padding(5)
         .task { focused = mark.comment.isEmpty }

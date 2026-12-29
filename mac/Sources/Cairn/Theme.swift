@@ -215,7 +215,8 @@ struct Sky: View {
                 Color(light: 0x1F6B70, dark: 0x1F6B70)
             }
         }
-        .accessibilityHidden(true)
+        // Clipping hides what sticks out, but it would still catch clicks meant for the sidebar.
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 

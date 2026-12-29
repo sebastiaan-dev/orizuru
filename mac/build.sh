@@ -1,13 +1,21 @@
 #!/bin/sh
-# Builds build/Cairn.app. Pass "debug" for a quicker, unoptimised build.
+# Builds build/Cairn.app. Pass "debug" for a quicker, unoptimised build, or "test" for the one the UI tests use:
+# build/CairnTest.app, with a remote control in it and settings of its own.
 set -e
 cd "$(dirname "$0")"
 . ./toolchain.sh
 config=${1:-release}
-swift build -c "$config" --product Cairn
-swift build -c "$config" --product CairnBridge
-bin=$(swift build -c "$config" --show-bin-path)
 app=build/Cairn.app
+flags=
+if [ "$config" = test ]; then
+  config=debug
+  app=build/CairnTest.app
+  # Kept apart, so it never ends up in the real one.
+  flags="--scratch-path .build/remote -Xswiftc -DREMOTE"
+fi
+swift build -c "$config" $flags --product Cairn
+swift build -c "$config" $flags --product CairnBridge
+bin=$(swift build -c "$config" $flags --show-bin-path)
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/Cairn" "$app/Contents/MacOS/"
@@ -17,6 +25,7 @@ cp Resources/*.jpg "$app/Contents/Resources/"
 cp -R Resources/Fonts "$app/Contents/Resources/"
 cp -R Resources/Styles "$app/Contents/Resources/"
 cp Info.plist "$app/Contents/"
+[ -z "$flags" ] || plutil -replace CFBundleIdentifier -string app.cairn.test "$app/Contents/Info.plist"
 # The browser button: a folder for Chrome, and the same packed for Firefox and Zen.
 button="$app/Contents/Resources/Browser/Cairn Button"
 mkdir -p "$button/icons"

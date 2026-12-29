@@ -82,7 +82,8 @@ extension Lookup {
     public static func isPaper(_ file: URL, _ details: Details, sure: Bool) async -> Bool {
         await Task.detached {
             guard let clues = Identify.clues(file) else { return false }
-            return clues.letters.count < 80 ? sure : clues.name(details.title)
+            // A scan has next to no text to go by.
+            return clues.name(details.title) || (sure && clues.letters.count < 80)
         }.value
     }
 

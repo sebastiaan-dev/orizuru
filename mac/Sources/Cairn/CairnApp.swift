@@ -17,6 +17,9 @@ struct CairnApp: App {
             switch opened {
             case .success(let model):
                 Shell(model: model).environment(model).tint(.accent).frame(minWidth: 860, minHeight: 560)
+                #if REMOTE
+                    .onAppear { Remote.start(model) }
+                #endif
             case .failure(let error):
                 ContentUnavailableView("Your library couldn't be opened", systemImage: "externaldrive.badge.exclamationmark", description: Text(error.localizedDescription))
             }

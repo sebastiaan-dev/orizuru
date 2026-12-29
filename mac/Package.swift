@@ -19,6 +19,8 @@ let package = Package(
             ]
         ),
         .executableTarget(name: "CairnBridge", dependencies: ["CairnCore"]),
-        .testTarget(name: "CairnCoreTests", dependencies: ["CairnCore"]),
+        .target(name: "TestPapers", path: "Tests/TestPapers"),
+        .testTarget(name: "CairnCoreTests", dependencies: ["CairnCore", "TestPapers"]),
+        .testTarget(name: "CairnUITests", dependencies: ["CairnCore", "TestPapers"]),
     ]
 )

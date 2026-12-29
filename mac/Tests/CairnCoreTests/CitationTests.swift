@@ -1,25 +1,9 @@
 import AppKit
 import Foundation
 import PDFKit
+import TestPapers
 import Testing
 @testable import CairnCore
-
-/// A page with text at exact places, drawn in the given order.
-private func pdf(_ pages: [[(x: Double, y: Double, text: String)]]) -> PDFDocument {
-    let data = NSMutableData()
-    var box = CGRect(x: 0, y: 0, width: 612, height: 792)
-    let context = CGContext(consumer: CGDataConsumer(data: data)!, mediaBox: &box, nil)!
-    for page in pages {
-        context.beginPDFPage(nil)
-        for part in page {
-            context.textPosition = CGPoint(x: part.x, y: part.y)
-            CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: part.text, attributes: [.font: NSFont(name: "Helvetica", size: 9)!])), context)
-        }
-        context.endPDFPage()
-    }
-    context.closePDF()
-    return PDFDocument(data: data as Data)!
-}
 
 @Test func referencesAreReadAsTheyLook() {
     // Two columns, with the numbers drawn first and the right column before the left, as some PDFs do.

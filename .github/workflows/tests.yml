@@ -1,0 +1,67 @@
+name: Tests
+
+on:
+  push:
+  # Your own branches are tested when they're pushed.
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Library and lookups
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mac/.build
+          key: core-${{ runner.os }}-${{ hashFiles('mac/Package.resolved') }}-${{ github.sha }}
+          restore-keys: core-${{ runner.os }}-${{ hashFiles('mac/Package.resolved') }}-
+      - run: mac/test.sh
+      - name: Build the app
+        run: |
+          mac/build.sh
+          # The remote control of the tests must never end up in the real one.
+          ! grep -q CAIRN_REMOTE mac/build/Cairn.app/Contents/MacOS/Cairn
+
+  app:
+    name: App and browser button
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mac/.build
+          key: app-${{ runner.os }}-${{ hashFiles('mac/Package.resolved') }}-${{ github.sha }}
+          restore-keys: app-${{ runner.os }}-${{ hashFiles('mac/Package.resolved') }}-
+      - name: The app
+        run: mac/test.sh ui
+      - name: The button in Chrome
+        if: ${{ !cancelled() }}
+        run: node browser/test.mjs chrome
+      - name: The button in Firefox
+        if: ${{ !cancelled() }}
+        run: node browser/test.mjs firefox
+      - name: Keep pictures of what went wrong
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: mac/build/ui
+          if-no-files-found: ignore
+          retention-days: 14

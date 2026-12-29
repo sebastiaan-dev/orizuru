@@ -56,6 +56,9 @@ public struct Lookup: Sendable {
 
     init(_ configuration: URLSessionConfiguration, openAlexKey: @escaping @Sendable () async -> String?) {
         self.openAlexKey = openAlexKey
+        #if REMOTE
+        configuration.protocolClasses = [SavedAnswers.self]
+        #endif
         configuration.timeoutIntervalForRequest = 25
         configuration.httpAdditionalHeaders = ["User-Agent": "Cairn/0.1 (Macintosh; reference manager)"]
         session = URLSession(configuration: configuration)
