@@ -9,7 +9,7 @@ import PDFKit
 @MainActor
 enum Remote {
     struct Order: Decodable, Sendable {
-        enum Act: String, Decodable { case look, front, size, press, type, key, menu, bring, words, export, picture, quit }
+        enum Act: String, Decodable { case look, front, focus, size, press, type, key, menu, bring, words, export, picture, quit }
         var act: Act
         var text: String?
         var number: Int?
@@ -98,6 +98,8 @@ enum Remote {
         case .front:
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
+        // What the keys go to. Text fields share one editor.
+        case .focus: return Reply(text: window.firstResponder is NSText ? "text" : window.firstResponder.map { "\(type(of: $0))" } ?? "nothing")
         case .size: window.setContentSize(NSSize(width: order.x ?? 1180, height: order.y ?? 740))
         case .press:
             guard let x = order.x, let y = order.y else { return Reply(problem: "Where?") }
