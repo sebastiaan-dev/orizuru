@@ -11,6 +11,14 @@ extension Place {
         default: false
         }
     }
+
+    /// The paper it's about, open or not.
+    var paper: String? {
+        switch self {
+        case .paper(let id), .reader(let id): id
+        default: nil
+        }
+    }
 }
 
 enum Order: String, CaseIterable {
@@ -62,6 +70,7 @@ final class AppModel {
     let lookup = Lookup()
     let shelf: BackupShelf
     @ObservationIgnored let search = PaperSearch()
+    @ObservationIgnored var foundBefore: [Cited: Found] = [:]
 
     var place = Place.home {
         didSet {
@@ -73,6 +82,9 @@ final class AppModel {
             case (_, .paper), (_, .reader): origin = oldValue
             default: origin = nil
             }
+            if !following {
+                if let last = followed.last, last.place == place { (origin, _) = (last.origin, followed.removeLast()) } else if place.paper == nil || place.paper != oldValue.paper { followed = [] }
+            }
             if place.isList, place != filtered { (filter, filtering, filtered) = (PaperFilter(), false, place) }
             // The reader gets all the room, and gives it back afterwards.
             if case .reader = place {
@@ -82,6 +94,9 @@ final class AppModel {
     }
     /// The page a paper was opened from, to step through and return to.
     private(set) var origin: Place?
+    /// The papers you came through by following references, to go back to.
+    private(set) var followed: [(place: Place, origin: Place?)] = []
+    @ObservationIgnored private var following = false
     @ObservationIgnored private var sidebarBefore: Bool?
     @ObservationIgnored var jump: Jump?
     var sidebar = true
@@ -371,6 +386,17 @@ final class AppModel {
     }
 
     // MARK: Reading
+
+    /// Opens a paper from another one.
+    func follow(_ id: String) {
+        followed.append((place, origin))
+        following = true
+        place = .paper(id)
+        following = false
+    }
+
+    /// To the paper that led here, or else to the list.
+    func goBack() { place = followed.last?.place ?? origin ?? .all }
 
     func read(_ paper: Paper, at jump: Jump? = nil) {
         guard let file = paper.pdf else {

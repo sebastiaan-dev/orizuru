@@ -44,6 +44,11 @@ extension Lookup {
         for page in pages where visited.insert(page).inserted { if let file = await first(await links(on: page, to: details)) { return .file(file) } }
 
         if let file = await first(await preprints(details)) { return .file(file) }
+        if let known = await freeCopy(of: details) {
+            var there = details
+            if there.venue.isEmpty { (there.venue, there.date) = (known.venue, there.date.isEmpty ? known.year : there.date) }
+            if let file = await first((known.pdf.map { [Candidate(url: $0, sure: true)] } ?? []) + (details.venue.isEmpty ? await proceedings(there) : [])) { return .file(file) }
+        }
         return closed.map(Copy.browser) ?? .nowhere
     }
 
@@ -158,7 +163,7 @@ extension Lookup {
 
     /// Asks once. There's always another place to look.
     private func fetch(_ address: String) async -> (Data, URL)? {
-        guard let url = URL(string: address), let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let url = URL(string: address), !Pauses.shared.isPaused(url.host()), let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return (data, response.url ?? url)
     }
 }

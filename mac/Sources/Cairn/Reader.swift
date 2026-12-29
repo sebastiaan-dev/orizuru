@@ -18,6 +18,8 @@ final class Reader {
     /// Where to float the bar for the selected words, or for a highlight that was clicked, from the top left of the view.
     private(set) var spot: CGRect?
     private(set) var picked: String?
+    /// The reference that was clicked in the text.
+    private(set) var cited: Cited?
     var panel = Panel.highlights
 
     // Searching inside this PDF.
@@ -33,6 +35,8 @@ final class Reader {
     @ObservationIgnored private var found: [PDFSelection] = []
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
     @ObservationIgnored private var saving: Task<Void, Never>?
+    @ObservationIgnored private var list = Bibliography()
+    @ObservationIgnored private var citedPlace: (page: PDFPage, box: CGRect)?
     @ObservationIgnored private var searching: Task<Void, Never>?
 
     init(model: AppModel, paper: Paper, file: Paper.File) {
@@ -54,6 +58,11 @@ final class Reader {
         pages = document.pageCount
         if let root = document.outlineRoot { chapters = Self.flatten(root, document) }
         draw(model.library.highlights(of: paper))
+        Task {
+            let known = (try? await model.index.references(in: file)) ?? []
+            // It may not have been read yet.
+            list = known.isEmpty ? await Task.detached { PDFDocument(url: url).map { Bibliography($0) } ?? Bibliography() }.value : Bibliography(entries: known)
+        }
         let center = NotificationCenter.default
         func watch(_ name: Notification.Name, _ object: Any?, _ work: @escaping @MainActor (Reader) -> Void) {
             observers.append(center.addObserver(forName: name, object: object, queue: nil) { [weak self] _ in MainActor.assumeIsolated { if let self { work(self) } } })
@@ -194,21 +203,54 @@ final class Reader {
 
     /// The mouse was let go. If that didn't select anything, it may have been on a highlight.
     fileprivate func clicked(_ point: CGPoint) {
+        cited = nil
         guard view.currentSelection?.string?.isEmpty ?? true, let page = view.page(for: point, nearest: false), let index = view.document?.index(for: page) else { return settle() }
         let spot = view.convert(point, to: page)
         picked = drawn.values.map(\.mark).filter { $0.page == index && $0.rects.contains { $0.insetBy(dx: -2, dy: -2).contains(spot) } }.max { ($0.created, $0.id) < ($1.created, $1.id) }?.id
+        if picked == nil, let (entry, box) = citation(at: spot, on: page) { (cited, citedPlace) = (Cited(entry), (page, box)) }
         settle()
+    }
+
+    /// The reference under the mouse: a link to the list at the end, or a number in brackets.
+    fileprivate func citation(at spot: CGPoint, on page: PDFPage) -> (entry: Bibliography.Entry, box: CGRect)? {
+        guard let first = list.entries.first, let document = view.document else { return nil }
+        if let link = page.annotation(at: spot), link.type == "Link" {
+            guard let end = document.spot(of: link), (end.page, end.character + 200) >= (first.page, first.start) else { return nil }
+            let words = page.selection(for: link.bounds)?.string ?? ""
+            let number = first.number == nil ? nil : words.firstMatch(of: /\d{1,3}/).flatMap { Int($0.0) }
+            return (number.flatMap(list.entry) ?? list.entry(page: end.page, character: end.character)).map { ($0, link.bounds) }
+        }
+        guard first.number != nil, let word = page.selectionForWord(at: spot), word.bounds(for: page).insetBy(dx: -2, dy: -2).contains(spot), let at = page.character(at: spot) else { return nil }
+        let text = (page.string ?? "") as NSString
+        let near = NSRange(location: max(0, at - 60), length: min(text.length, at + 60) - max(0, at - 60))
+        let brackets = try? NSRegularExpression(pattern: #"\[\s*\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*\s*\]"#), numbers = try? NSRegularExpression(pattern: #"\d+"#)
+        guard let group = brackets?.matches(in: text as String, range: near).map(\.range).first(where: { NSLocationInRange(at, $0) || NSMaxRange($0) == at }) else { return nil }
+        let all = numbers?.matches(in: text as String, range: group).map(\.range) ?? []
+        guard let mine = all.min(by: { abs($0.location - at) < abs($1.location - at) }), let entry = Int(text.substring(with: mine)).flatMap(list.entry) else { return nil }
+        return (entry, page.selection(for: mine)?.bounds(for: page) ?? word.bounds(for: page))
+    }
+
+    fileprivate func isCitation(_ point: CGPoint) -> Bool {
+        guard let page = view.page(for: point, nearest: false) else { return false }
+        return citation(at: view.convert(point, to: page), on: page) != nil
+    }
+
+    /// Shows a reference where it stands in the list.
+    func show(_ entry: Bibliography.Entry) {
+        guard let page = view.document?.page(at: entry.page), let box = page.selection(for: NSRange(location: entry.start, length: 1))?.bounds(for: page) else { return }
+        (cited, spot) = (nil, nil)
+        view.go(to: PDFDestination(page: page, at: CGPoint(x: 0, y: box.maxY + 60 / max(view.scaleFactor, 0.1))))
     }
 
     /// Puts the floating bar where it belongs.
     fileprivate func settle() {
         var place: (rect: CGRect, page: PDFPage)?
         if let selection = view.currentSelection, selection.string?.trimmed.isEmpty == false, let page = selection.pages.first {
-            picked = nil
+            (picked, cited) = (nil, nil)
             place = (selection.selectionsByLine().filter { $0.pages.contains(page) }.map { $0.bounds(for: page) }.reduce(selection.bounds(for: page)) { $0.union($1) }, page)
         } else if let picked, let mark = drawn[picked]?.mark, let page = view.document?.page(at: mark.page), let first = mark.rects.first {
             place = (mark.rects.reduce(first) { $0.union($1) }, page)
-        }
+        } else if cited != nil, let citedPlace { place = (citedPlace.box, citedPlace.page) }
         guard let place else { spot = nil; return }
         let rect = view.convert(place.rect, from: place.page)
         let top = view.isFlipped ? rect.minY : view.bounds.height - rect.maxY
@@ -219,9 +261,9 @@ final class Reader {
     /// Lets go of whatever is going on. False if there was nothing.
     func cancel() -> Bool {
         if finding { endFind(); return true }
-        guard spot != nil || picked != nil || view.currentSelection != nil else { return false }
+        guard spot != nil || picked != nil || cited != nil || view.currentSelection != nil else { return false }
         view.clearSelection()
-        (picked, spot) = (nil, nil)
+        (picked, cited, spot) = (nil, nil, nil)
         return true
     }
 
@@ -275,6 +317,8 @@ final class ReaderView: PDFView {
     fileprivate weak var reader: Reader?
 
     private var monitor: Any?
+    /// A reference is being clicked. Its link would leave the page you're on.
+    private var heldUntil = Date.distantPast
 
     /// The pages inside handle the mouse themselves, and keep the end of a click to themselves too.
     /// So presses are noticed on their way in, and watched until the button is let go.
@@ -290,13 +334,19 @@ final class ReaderView: PDFView {
     private func pressed(_ event: NSEvent) {
         guard let window, event.window === window, let hit = window.contentView?.hitTest(event.locationInWindow), hit.isDescendant(of: self) else { return }
         let (start, before) = (event.locationInWindow, currentPage)
+        let onCitation = reader?.isCitation(convert(start, from: nil)) == true
+        heldUntil = onCitation ? .distantFuture : .distantPast
         Task {
             repeat { try? await Task.sleep(for: .milliseconds(30)) } while NSEvent.pressedMouseButtons & 1 != 0
+            // The link is only followed after this.
+            if onCitation { heldUntil = .now + 0.3 }
             // Following a link isn't clicking on a highlight.
             guard currentPage === before else { return }
             reader?.clicked(convert(start, from: nil))
         }
     }
+
+    override func go(to destination: PDFDestination) { if .now > heldUntil { super.go(to: destination) } }
 
     /// The usual menu offers to change the PDF, which would be lost.
     override func menu(for event: NSEvent) -> NSMenu? {
@@ -367,17 +417,21 @@ struct ReaderPage: View {
     @ViewBuilder private var bar: some View {
         if let spot = reader.spot {
             GeometryReader { area in
-                let editing = reader.picked.flatMap { model.library.highlights[$0] }
-                let width: CGFloat = editing == nil ? 268 : 320
+                let editing = reader.picked.flatMap { model.library.highlights[$0] }, cited = editing == nil ? reader.cited : nil
+                let width: CGFloat = cited != nil ? 400 : editing == nil ? 268 : 320
                 let x = min(max(spot.midX - width / 2, 10), max(area.size.width - width - 10, 10))
                 // Above the words, unless that would be off the page.
-                let above = spot.minY > (editing == nil ? 56 : 120)
-                Group { if let editing { HighlightBar(mark: editing, reader: reader).id(editing.id) } else { SelectionTools(reader: reader) } }
+                let above = cited != nil ? spot.midY > area.size.height / 2 : spot.minY > (editing == nil ? 56 : 120)
+                Group {
+                    if let editing { HighlightBar(mark: editing, reader: reader).id(editing.id) }
+                    else if let cited { CitedCard(cited: cited) { reader.show($0) }.padding(16).id(cited.id) }
+                    else { SelectionTools(reader: reader) }
+                }
                     .frame(width: width)
-                    .modifier(FloatingPanel(radius: editing == nil ? 20 : 14))
+                    .modifier(FloatingPanel(radius: editing == nil && cited == nil ? 20 : 14))
                     .fixedSize()
                     .frame(width: width, height: area.size.height, alignment: above ? .bottomLeading : .topLeading)
-                    .offset(x: x, y: above ? spot.minY - 8 - area.size.height : min(spot.maxY + 8, area.size.height - 60))
+                    .offset(x: x, y: above ? spot.minY - 8 - area.size.height : min(spot.maxY + 8, area.size.height - (cited == nil ? 60 : 200)))
             }
         }
     }

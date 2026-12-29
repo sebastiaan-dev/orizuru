@@ -82,7 +82,7 @@ struct HomePage: View {
         HStack {
             Text(title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Color.ink2)
             Spacer()
-            if let all { Button("Show all", action: all).buttonStyle(.plain).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Color.ink3) }
+            if let all { Button("Show all", action: all).buttonStyle(TextPress(color: .ink3)) }
         }
         .padding(.horizontal, 12).padding(.bottom, 4)
     }

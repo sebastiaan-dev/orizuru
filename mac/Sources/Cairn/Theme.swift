@@ -92,6 +92,18 @@ struct Pill: ButtonStyle {
     }
 }
 
+/// Words that do something.
+struct TextPress: ButtonStyle {
+    var color = Color.accent
+
+    func makeBody(configuration: Configuration) -> some View {
+        Hover { hovering in
+            configuration.label.font(.system(size: 12.5, weight: .medium)).foregroundStyle(hovering && color == .ink3 ? Color.ink : color)
+                .underline(hovering && color != .ink3).opacity(configuration.isPressed ? 0.6 : 1).contentShape(.rect)
+        }
+    }
+}
+
 /// A bare icon that shows its shape on hover.
 struct IconPress: ButtonStyle {
     var size: CGFloat = 28
@@ -136,8 +148,7 @@ struct Segments<Value: Hashable>: View {
         HStack(spacing: 0) {
             ForEach(options, id: \.0) { value, name in
                 Button { withAnimation(.snappy(duration: 0.2)) { selection = value } } label: {
-                    Text(name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(selection == value ? Color.ink : .ink2)
-                        .padding(.horizontal, 12).frame(height: 24).contentShape(.capsule)
+                    Hover { Text(name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(selection == value || $0 ? Color.ink : .ink2).padding(.horizontal, 12).frame(height: 24).contentShape(.capsule) }
                         .background { if selection == value { Capsule().fill(Color(light: 0xFFFFFF, dark: 0x3C3C43)).shadow(color: .black.opacity(0.12), radius: 2, y: 1).matchedGeometryEffect(id: 0, in: space) } }
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(selection == value ? .isSelected : [])

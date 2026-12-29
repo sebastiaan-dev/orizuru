@@ -11,7 +11,7 @@ struct PaperPage: View {
         let siblings = (model.origin.flatMap { $0.isList ? model.listed(in: $0) : nil } ?? []).flatMap(\.papers).map(\.id)
         let at = siblings.firstIndex(of: paper.id) ?? -1
         VStack(spacing: 0) {
-            Header(trail: [model.origin ?? .all], title: paper.title.isEmpty ? "Untitled" : paper.title) {
+            Header(trail: [model.origin ?? .all] + (model.followed.last.map { [$0.place] } ?? []), title: paper.title.isEmpty ? "Untitled" : paper.title) {
                 Menu { PaperMenu(papers: [paper]) } label: { Image(systemName: "ellipsis") }.menuStyle(.button).menuIndicator(.hidden).buttonStyle(IconPress())
                 if at >= 0 {
                     Text("\(at + 1) of \(siblings.count)").font(.system(size: 12)).monospacedDigit().foregroundStyle(Color.ink3).padding(.leading, 6)
@@ -32,6 +32,7 @@ struct PaperPage: View {
                             abstract
                             section("Notes") { NoteEditor(paper: paper, size: 15.5, minHeight: 90).id(paper.id) }
                             highlights
+                            ReferencesSection(paper: paper)
                         }
                         .frame(maxWidth: 660, alignment: .leading).padding(.horizontal, 44).padding(.vertical, 40).frame(maxWidth: .infinity)
                     }
@@ -77,7 +78,7 @@ struct PaperPage: View {
             section("Abstract") {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(paper.abstract).font(.brand(15)).lineSpacing(4.5).foregroundStyle(Color.ink2).textSelection(.enabled).lineLimit(whole ? nil : 7).fixedSize(horizontal: false, vertical: true)
-                    if paper.abstract.count > 620 { Button(whole ? "Show less" : "Show all") { whole.toggle() }.buttonStyle(.plain).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Color.accent) }
+                    if paper.abstract.count > 620 { Button(whole ? "Show less" : "Show all") { whole.toggle() }.buttonStyle(TextPress()) }
                 }
             }
         }

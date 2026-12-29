@@ -295,7 +295,7 @@ private struct Shortcuts: NSViewRepresentable {
             if event.keyCode == 53 {
                 switch model.place {
                 case .reader(let id): if model.reader?.cancel() != true { model.place = .paper(id) }
-                case .paper: model.place = model.origin ?? .all
+                case .paper: model.goBack()
                 default: return false
                 }
                 return true

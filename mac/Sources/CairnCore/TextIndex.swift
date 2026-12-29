@@ -1,7 +1,7 @@
 import Foundation
 import PDFKit
 
-/// The words inside every PDF, for searching. It can always be made again from the files.
+/// What's inside every PDF: its words, for searching, and the papers it refers to. It can always be made again from the files.
 public actor TextIndex {
     public struct Hit: Hashable, Sendable {
         public var file: String
@@ -16,24 +16,31 @@ public actor TextIndex {
         connection = try Connection(path: path)
         for sql in ["PRAGMA journal_mode = WAL", "PRAGMA synchronous = OFF",
                     "CREATE TABLE IF NOT EXISTS files (name TEXT PRIMARY KEY) WITHOUT ROWID",
+                    "CREATE TABLE IF NOT EXISTS listed (name TEXT PRIMARY KEY) WITHOUT ROWID",
+                    "CREATE TABLE IF NOT EXISTS cited (file TEXT, place INTEGER, number INTEGER, text TEXT, letters TEXT, page INTEGER, start INTEGER, PRIMARY KEY (file, place)) WITHOUT ROWID",
                     "CREATE VIRTUAL TABLE IF NOT EXISTS pages USING fts5(text, file UNINDEXED, page UNINDEXED, tokenize = 'porter unicode61 remove_diacritics 2')"] {
             _ = try connection.query(sql) { _ in }
         }
     }
 
     public func missing(from names: [String]) throws -> [String] {
-        let known = Set(try connection.query("SELECT name FROM files") { $0.text(0) })
+        let known = Set(try connection.query("SELECT name FROM files JOIN listed USING (name)") { $0.text(0) })
         return names.filter { !known.contains($0) }
     }
 
     public func add(_ name: String, at url: URL) async throws {
         // Reading takes a while, so searches may go ahead in the meantime.
-        let pages = await Task.detached(priority: .utility) { Self.read(url) }.value
+        let (pages, list) = await Task.detached(priority: .utility) { Self.read(url) }.value
         try run("BEGIN")
         do {
             try run("DELETE FROM pages WHERE file = ?", [name])
             for (i, text) in pages.enumerated() where !text.isEmpty { try run("INSERT INTO pages VALUES (?, ?, ?)", [text, name, String(i)]) }
             try run("INSERT OR REPLACE INTO files VALUES (?)", [name])
+            try run("DELETE FROM cited WHERE file = ?", [name])
+            for (i, entry) in list.entries.enumerated() {
+                try run("INSERT INTO cited VALUES (?, ?, ?, ?, ?, ?, ?)", [name, String(i), String(entry.number ?? 0), entry.text, entry.text.letters, String(entry.page), String(entry.start)])
+            }
+            try run("INSERT OR REPLACE INTO listed VALUES (?)", [name])
             try run("COMMIT")
         } catch {
             try? run("ROLLBACK")
@@ -41,15 +48,31 @@ public actor TextIndex {
         }
     }
 
-    private static func read(_ url: URL) -> [String] {
-        guard let document = PDFDocument(url: url) else { return [] }
-        return (0..<document.pageCount).map { i in
+    /// The papers a PDF refers to, in its own order.
+    public func references(in name: String) throws -> [Bibliography.Entry] {
+        try connection.query("SELECT number, text, page, start FROM cited WHERE file = ? ORDER BY place", [name]) {
+            Bibliography.Entry(number: $0.int(0) > 0 ? Int($0.int(0)) : nil, text: $0.text(1), page: Int($0.int(2)), start: Int($0.int(3)))
+        }
+    }
+
+    /// The PDFs that refer to a paper.
+    public func files(citing details: Details) throws -> [String] {
+        let title = details.title.letters
+        guard title.count >= CitedPapers.shortest else { return [] }
+        let papers = CitedPapers([("", details)])
+        return Array(Set(try connection.query("SELECT file, text FROM cited WHERE instr(letters, ?) > 0", [String(title.prefix(CitedPapers.enough))]) { ($0.text(0), $0.text(1)) }.filter { papers.paper(in: $0.1) != nil }.map(\.0)))
+    }
+
+    private static func read(_ url: URL) -> (pages: [String], list: Bibliography) {
+        guard let document = PDFDocument(url: url) else { return ([], Bibliography()) }
+        let pages = (0..<document.pageCount).map { i in
             autoreleasepool {
                 (document.page(at: i)?.string ?? "")
                     // Words split at the end of a line belong together, and so do ligatures.
                     .replacing(/(\p{L})-\n(\p{Ll})/) { "\($0.1)\($0.2)" }.precomposedStringWithCompatibilityMapping
             }
         }
+        return (pages, Bibliography(document))
     }
 
     /// The best page of each file that has all the words, best first.

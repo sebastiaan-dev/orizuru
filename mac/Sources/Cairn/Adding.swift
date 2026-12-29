@@ -105,7 +105,9 @@ extension AppModel {
 
     // MARK: From a link, a DOI or a title
 
-    func add(_ found: Found, quietly: Bool = false) {
+    /// Goes to the paper, unless it's one of many or you're `staying` with another.
+    func add(_ found: Found, quietly: Bool = false, staying: Bool = false) {
+        let quietly = quietly || staying
         if let twin = library.twin(of: found.details) {
             if let collection = currentCollection, !twin.collections.contains(collection) { setCollection(collection, [twin.id], true) } else if !quietly { toast = Toast(message: "Already in your library") }
             if !quietly { place = .paper(twin.id) }
@@ -113,7 +115,7 @@ extension AppModel {
         }
         var added = ""
         let collection = currentCollection
-        act("Add Paper", say: quietly ? nil : "Paper added") { added = library.addPaper(found.details, collection: collection) }
+        act("Add Paper", say: quietly && !staying ? nil : "Paper added") { added = library.addPaper(found.details, collection: collection) }
         if !quietly { place = .paper(added) }
         fetchPDF(added, from: found.pdf)
     }
@@ -173,10 +175,7 @@ extension AppModel {
 
     /// Some places only let people in. What they find there can be dropped on the paper.
     func searchWeb(for id: String) {
-        guard let paper = library.papers[id] else { return }
-        var address = URLComponents(string: "https://duckduckgo.com/")
-        address?.queryItems = [URLQueryItem(name: "q", value: "\"\(paper.title.replacing("\"", with: ""))\" pdf")]
-        if let url = address?.url { NSWorkspace.shared.open(url) }
+        if let paper = library.papers[id] { searchWeb("\"\(paper.title.replacing("\"", with: ""))\" pdf") }
     }
 
     /// The link on the clipboard, if that's what is there.

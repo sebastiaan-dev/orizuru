@@ -7,6 +7,7 @@ A native Mac app for collecting, reading and citing papers. An alternative to Zo
 - **Get the PDF** where it's free: arXiv, VLDB, CIDR, repositories and authors' pages. If a site only lets browsers in, Cairn takes you there.
 - **Save from your browser** with one press: the paper you're looking at, with its PDF, also where you're logged in.
 - **Read** in the app, highlight in five colours, comment, and keep Markdown notes with formulas.
+- **Follow references**: click a citation in a PDF to see which paper it is, and add it. Each paper lists what it cites and what cites it.
 - **Search** titles, authors, notes, highlights and the text inside every PDF.
 - **Cite** in any CSL style, copy BibTeX, or keep a `.bib` file up to date for LaTeX.
 - **Import** from Zotero (papers, PDFs, collections, tags, notes, highlights), BibTeX and RIS. Zotero's own files are only read.
@@ -49,4 +50,4 @@ npx web-ext sign --source-dir "mac/build/Cairn.app/Contents/Resources/Browser/Ca
 
 Citations are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) by Frank Bennett (CPAL or AGPL), in styles from
 the [Citation Style Language](https://citationstyles.org) project (CC BY-SA 3.0). The typeface is Figtree (OFL).
-Paper details come from Crossref, DataCite, arXiv and OpenAlex.
+Paper details come from Crossref, DataCite, arXiv, Semantic Scholar and OpenAlex.

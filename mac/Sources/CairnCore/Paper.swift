@@ -32,7 +32,7 @@ public enum PaperType: String, CaseIterable, Sendable { case article, conference
 public enum Stage: String, CaseIterable, Sendable { case unread, reading, read }
 
 /// Everything a citation is made from.
-public struct Details: Hashable, Sendable {
+public struct Details: Codable, Hashable, Sendable {
     public var type = PaperType.article
     public var title = ""
     public var authors: [Author] = []
@@ -66,6 +66,9 @@ public struct Details: Hashable, Sendable {
         authors = (fields["authors"]?.texts ?? []).map(Author.init)
         editors = (fields["editors"]?.texts ?? []).map(Author.init)
     }
+
+    public init(from decoder: any Decoder) throws { self.init(try [String: Json](from: decoder)) }
+    public func encode(to encoder: any Encoder) throws { try fields.encode(to: encoder) }
 
     /// Takes over what `other` knows and this doesn't.
     public func filled(from other: Details) -> Details {

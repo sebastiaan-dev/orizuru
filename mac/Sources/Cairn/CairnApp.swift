@@ -65,7 +65,7 @@ struct CairnCommands: Commands {
             let paper = model.currentPaper
             Button("Read") { if let paper { model.read(paper) } }.keyboardShortcut("r").disabled(paper == nil)
             Button("Edit Details…") { if let paper { model.overlay = .details(paper.id) } }.keyboardShortcut("e").disabled(paper == nil)
-            Button("Go Back to Where You Were") { model.reader?.view.goBack(nil) }.keyboardShortcut("[").disabled(model.reader?.canGoBack != true)
+            Button("Go Back") { if let reader = model.reader { reader.view.goBack(nil) } else { model.goBack() } }.keyboardShortcut("[").disabled(model.reader.map { !$0.canGoBack } ?? (paper == nil))
             Divider()
             Button("Cite…") { if let paper { model.overlay = .cite([paper.id]) } }.keyboardShortcut("c", modifiers: [.command, .option]).disabled(paper == nil)
             Button("Copy Reference") { if let paper { model.copyReferences([paper.id]) } }.keyboardShortcut("c", modifiers: [.command, .shift]).disabled(paper == nil)

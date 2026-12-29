@@ -1,4 +1,5 @@
 import Foundation
+import PDFKit
 import Testing
 @testable import CairnCore
 
@@ -73,5 +74,26 @@ private let finds = ProcessInfo.processInfo.environment["CAIRN_FIND"].flatMap(In
             print(String(format: "  %.1f s", Date.now.timeIntervalSince(start)), paper.key, paper.title.prefix(60))
         }
         print("pdfs: found \(found), to check \(wrong), only in a browser \(closed), missed \(missed)")
+    }
+
+    /// Compares each PDF's references with the highest number it cites.
+    @Test func readsReferences() async throws {
+        let folder = real!.appending(path: "storage")
+        let pdfs = (FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "pdf" }.sorted { $0.path < $1.path }
+        var (complete, partly, none, entries) = (0, 0, 0, 0)
+        let clock = ContinuousClock(), start = clock.now
+        for url in pdfs {
+            guard let document = PDFDocument(url: url) else { continue }
+            let list = Bibliography(document)
+            entries += list.entries.count
+            let first = list.entries.first?.page ?? document.pageCount - 1
+            var cited = 0
+            for i in 0...max(0, first) { for match in (document.page(at: i)?.string ?? "").matches(of: /\[(?:\d{1,3}\s*[,–-]\s*)*(\d{1,3})\]/) { if let n = Int(match.1), n < 250 { cited = max(cited, n) } } }
+            let name = url.lastPathComponent.prefix(60)
+            let longest = list.entries.map(\.text.count).max() ?? 0
+            if list.entries.isEmpty { none += 1; print("NONE  cites to \(cited)  \(name)") }
+            else if list.entries.count >= cited, longest < 900 { complete += 1 } else { partly += 1; print("PARTLY  \(list.entries.count) of \(cited), longest \(longest)  \(name)") }
+        }
+        print("references: complete \(complete), partly \(partly), none \(none), entries \(entries), took \(clock.now - start)")
     }
 }
