@@ -109,9 +109,10 @@ struct IconPress: ButtonStyle {
 }
 
 extension View {
-    /// Like a tap, but it also counts on the click that brings the window forward. Links and buttons inside still win.
+    /// Like a tap, but it also counts on the click that brings the window forward, which macOS otherwise keeps to itself.
+    /// Links and buttons inside still win.
     func onPress(_ action: @escaping () -> Void) -> some View {
-        gesture(DragGesture(minimumDistance: 0).onEnded { if hypot($0.translation.width, $0.translation.height) < 5 { action() } })
+        gesture(DragGesture(minimumDistance: 0).onEnded { if hypot($0.translation.width, $0.translation.height) < 5 { action() } }).allowsWindowActivationEvents(true)
     }
 
     /// Clicking the empty space around a text stops editing it.
