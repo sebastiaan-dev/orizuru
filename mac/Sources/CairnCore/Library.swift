@@ -121,6 +121,8 @@ public final class Library {
         return papers.values.first { paper in
             if !details.doi.isEmpty, paper.doi.lowercased() == details.doi.lowercased() { return true }
             if !details.arxiv.isEmpty, paper.arxiv == details.arxiv { return true }
+            // Web pages have nothing else to go by.
+            if details.type == .web, !details.url.isEmpty, paper.url == details.url { return true }
             // Short titles like "Introduction" say too little.
             return title.count > 20 && paper.title.letters == title && (paper.year == details.year || details.year.isEmpty || paper.year.isEmpty)
         }

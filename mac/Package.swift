@@ -18,6 +18,7 @@ let package = Package(
                 .product(name: "SwiftMath", package: "SwiftMath"),
             ]
         ),
+        .executableTarget(name: "CairnBridge", dependencies: ["CairnCore"]),
         .testTarget(name: "CairnCoreTests", dependencies: ["CairnCore"]),
     ]
 )

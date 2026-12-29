@@ -5,16 +5,24 @@ cd "$(dirname "$0")"
 . ./toolchain.sh
 config=${1:-release}
 swift build -c "$config" --product Cairn
+swift build -c "$config" --product CairnBridge
 bin=$(swift build -c "$config" --show-bin-path)
 app=build/Cairn.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/Cairn" "$app/Contents/MacOS/"
+cp "$bin/CairnBridge" "$app/Contents/MacOS/cairn-bridge"
 cp -R "$bin"/*.bundle "$app/Contents/Resources/"
 cp Resources/*.jpg "$app/Contents/Resources/"
 cp -R Resources/Fonts "$app/Contents/Resources/"
 cp -R Resources/Styles "$app/Contents/Resources/"
 cp Info.plist "$app/Contents/"
+# The browser button: a folder for Chrome, and the same packed for Firefox and Zen.
+button="$app/Contents/Resources/Browser/Cairn Button"
+mkdir -p "$button/icons"
+cp ../browser/*.js ../browser/*.json ../browser/*.html ../browser/*.css Resources/Fonts/Figtree.ttf "$button/"
+cp ../browser/icons/*.png "$button/icons/"
+(cd "$button" && zip -qrX ../Cairn.xpi .)
 if [ ! -f build/Cairn.icns ] || [ Resources/icon.png -nt build/Cairn.icns ]; then
   rm -rf build/Cairn.iconset && mkdir -p build/Cairn.iconset
   for size in 16 32 128 256 512; do

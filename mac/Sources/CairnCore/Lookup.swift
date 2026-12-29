@@ -122,24 +122,43 @@ public struct Lookup: Sendable {
     func page(_ url: URL) async throws -> Found {
         if url.pathExtension.lowercased() == "pdf" { return try await pdf(url) }
         guard let data = try await get(url.absoluteString) else { throw LookupError("That page can't be opened.") }
-        let tags = MetaTags(String(decoding: data, as: UTF8.self))
-        let pdf = tags["citation_pdf_url"].flatMap { URL(string: $0, relativeTo: url)?.absoluteURL }
-        if let doi = (tags["citation_doi"] ?? tags["dc.identifier"] ?? tags["prism.doi"]).flatMap({ Reference.dois(in: $0).first }), let found = try? await self.doi(doi) {
-            return Found(details: found.details.filled(from: tags.details), pdf: pdf)
+        let page = WebPage(url: url, html: String(decoding: data, as: UTF8.self))
+        if let found = await paper(on: page) { return found }
+        guard !page.details.title.isEmpty else { throw LookupError("There's nothing on that page to cite.") }
+        return Found(details: page.details, pdf: page.pdf)
+    }
+
+    /// The paper a page is about, or nil when it's about something else.
+    public func paper(on page: WebPage) async -> Found? {
+        let tags = page.tags
+        let described = tags["citation_title"] != nil
+        let doi = (tags["citation_doi"] ?? tags["dc.identifier"] ?? tags["prism.doi"]).flatMap { Reference.dois(in: $0).first }
+        for reference in [page.reference, doi.map(Reference.doi)].compactMap(\.self) {
+            guard let found = try? await find(reference).first else { continue }
+            return Found(details: described ? found.details.filled(from: tags.details) : found.details, pdf: page.pdf ?? found.pdf)
         }
-        var details = tags.details
-        guard !details.title.isEmpty else { throw LookupError("There's nothing on that page to cite.") }
+        if described { return Found(details: page.details, pdf: page.pdf) }
+        // Others only mention the DOI, perhaps among those of papers they cite. The right one has the page's title.
+        let title = tags.details.title.letters
+        for doi in page.dois.prefix(3) {
+            if let found = try? await self.doi(doi), found.details.title.letters.count > 12, title.contains(found.details.title.letters) { return Found(details: found.details, pdf: page.pdf) }
+        }
+        return nil
+    }
+
+    /// The paper in a PDF that came from `url`. Its address may say which it is, and otherwise the PDF has to.
+    public func paper(in file: URL, from url: URL) async throws -> Details {
+        if let reference = WebPage(url: url).reference, let found = try? await find(reference).first { return found.details }
+        if let found = try await Identify.paper(file, with: self) { return found.details }
+        var details = Identify.guess(file, name: url.deletingPathExtension().lastPathComponent)
         details.url = url.absoluteString
-        return Found(details: details, pdf: pdf)
+        return details
     }
 
     /// A link straight to a PDF. What it is has to come from the PDF itself.
     private func pdf(_ url: URL) async throws -> Found {
         guard let file = try await download(url) else { throw LookupError("There's no PDF at that address.") }
-        if let found = try await Identify.paper(file, with: self) { return Found(details: found.details, pdf: file) }
-        var details = Identify.guess(file, name: url.deletingPathExtension().lastPathComponent)
-        details.url = url.absoluteString
-        return Found(details: details, pdf: file)
+        return Found(details: try await paper(in: file, from: url), pdf: file)
     }
 
     /// Nil when there's no such thing; an error when it couldn't be asked.
@@ -299,6 +318,39 @@ enum ArXiv {
         d.url = text("id").replacing(/^http:/, with: "https:").replacing(/v\d+$/, with: "")
         d.arxiv = Reference.arxiv(in: d.url) ?? ""
         return d
+    }
+}
+
+/// A web page as it was served, or as someone's browser shows it.
+public struct WebPage: Sendable {
+    public let url: URL
+    let html: String
+    let tags: MetaTags
+
+    public init(url: URL, html: String = "") { (self.url, self.html, tags) = (url, html, MetaTags(html)) }
+
+    /// The page itself, for citing something that isn't a paper.
+    public var details: Details {
+        var details = tags.details
+        details.url = url.absoluteString
+        return details
+    }
+
+    /// The PDF the page says is its own.
+    var pdf: URL? { tags["citation_pdf_url"].flatMap { URL(string: $0, relativeTo: url)?.absoluteURL } }
+
+    /// The paper its address names.
+    var reference: Reference? {
+        switch Reference(url.absoluteString) {
+        case .doi(let doi): .doi(doi)
+        case .arxiv(let id): .arxiv(id)
+        default: nil
+        }
+    }
+
+    var dois: [String] {
+        var seen: Set<String> = []
+        return Reference.dois(in: html).filter { seen.insert($0.lowercased()).inserted }
     }
 }
 

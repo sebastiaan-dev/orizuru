@@ -5,6 +5,7 @@ A native Mac app for collecting, reading and citing papers. An alternative to Zo
 
 - **Add** papers by link, DOI, arXiv id or title, or drop PDFs in and Cairn finds out what they are.
 - **Get the PDF** where it's free: arXiv, VLDB, CIDR, repositories and authors' pages. If a site only lets browsers in, Cairn takes you there.
+- **Save from your browser** with one press: the paper you're looking at, with its PDF, also where you're logged in.
 - **Read** in the app, highlight in five colours, comment, and keep Markdown notes with formulas.
 - **Search** titles, authors, notes, highlights and the text inside every PDF.
 - **Cite** in any CSL style, copy BibTeX, or keep a `.bib` file up to date for LaTeX.
@@ -24,8 +25,25 @@ CAIRN_ZOTERO=~/Zotero CAIRN_LOOKUP=20 mac/test.sh --filter RealLibrary   # check
 CAIRN_DATA=/tmp/try mac/build/Cairn.app/Contents/MacOS/Cairn             # runs with a library of its own
 ```
 
+## The browser button
+
+Cairn's settings have a Browser page that sets up Zen, Firefox, Chrome and browsers like it. The button in `browser/` is the
+same for all of them. It hands the page to Cairn and fetches the PDF, and Cairn decides which paper it is.
+
+The browser starts `cairn-bridge` from inside the app, which passes messages on to a socket in Cairn's folder and opens Cairn
+if needed. No port is opened, and browsers only let this one extension use it.
+
+Firefox only keeps extensions that Mozilla has signed, and Zen does unless told otherwise. Signing is free and doesn't publish it.
+With [keys from Mozilla](https://addons.mozilla.org/developers/addon/api/key/):
+
+```sh
+npx web-ext sign --source-dir "mac/build/Cairn.app/Contents/Resources/Browser/Cairn Button" --channel unlisted --api-key … --api-secret …
+```
+
+## Finding your way
+
 `mac/Sources/CairnCore` holds the library, lookups, import and citations, without any interface.
-`mac/Sources/Cairn` is the app. `mac/art.py` paints the pictures.
+`mac/Sources/Cairn` is the app, `mac/Sources/CairnBridge` its line to the browser. `mac/art.py` paints the pictures.
 
 ## Made with
 

@@ -10,10 +10,10 @@ public enum Copy: Hashable, Sendable {
 
 /// Finding a paper's PDF where it's free to download.
 extension Lookup {
-    private struct Candidate {
-        var url: URL
+    public struct Candidate: Codable, Hashable, Sendable {
+        public var url: URL
         /// The source says this is the paper, so a scan without readable text is believed. Otherwise the title has to be in it.
-        var sure = false
+        public var sure = false
     }
 
     /// Goes through the likeliest places first, and only returns a PDF that turns out to be this paper.
@@ -74,7 +74,7 @@ extension Lookup {
         return (kept, false)
     }
 
-    private static func isPaper(_ file: URL, _ details: Details, sure: Bool) async -> Bool {
+    public static func isPaper(_ file: URL, _ details: Details, sure: Bool) async -> Bool {
         await Task.detached {
             guard let clues = Identify.clues(file) else { return false }
             return clues.letters.count < 80 ? sure : clues.name(details.title)
@@ -124,8 +124,19 @@ extension Lookup {
     private func links(on page: URL, to details: Details) async -> [Candidate] {
         if page.pathExtension.lowercased() == "pdf" { return [Candidate(url: page)] }
         guard let (html, base) = await open(page) else { return [] }
-        let named = MetaTags(html)["citation_pdf_url"].flatMap { URL(string: $0, relativeTo: base)?.absoluteURL }.map { [Candidate(url: $0, sure: true)] } ?? []
-        return named + PageLinks.titled(details.title, in: html, at: base).map { Candidate(url: $0) } + PageLinks.pdfs(in: html, at: base).prefix(4).map { Candidate(url: $0) }
+        return links(on: WebPage(url: base, html: html), to: details)
+    }
+
+    private func links(on page: WebPage, to details: Details) -> [Candidate] {
+        own(page) + (PageLinks.titled(details.title, in: page.html, at: page.url) + PageLinks.pdfs(in: page.html, at: page.url).prefix(4)).map { Candidate(url: $0) }
+    }
+
+    private func own(_ page: WebPage) -> [Candidate] { page.pdf.map { [Candidate(url: $0, sure: true)] } ?? [] }
+
+    /// Where someone's browser may find the PDF of the paper it shows.
+    public func copies(on page: WebPage, of details: Details) -> [Candidate] {
+        var seen: Set<URL> = []
+        return (own(page) + publisher(details) + links(on: page, to: details)).filter { seen.insert($0.url).inserted }
     }
 
     /// Authors often put their paper on arXiv too, without the published version saying so.
@@ -162,18 +173,18 @@ enum PageLinks {
         // Some sites hand their list to a script instead of writing it out.
         struct Item: Decodable { var title, pdf: String }
         let listed = matches(#"\{[^{}]*"pdf":[^{}]*\}"#, in: html).compactMap { try? JSONDecoder().decode(Item.self, from: Data($0[0].utf8)) }.filter { fits($0.title) }.map(\.pdf)
-        return unique((listed + anchors(html).filter { isPDF($0.link) && fits($0.text) }.map(\.link)), at: base)
+        return unique((listed + pdfLinks(html).filter { fits($0.text) }.map(\.link)), at: base)
     }
 
     /// All of them, those that offer a download first.
     static func pdfs(in html: String, at base: URL) -> [URL] {
-        let found = anchors(html).filter { isPDF($0.link) }
+        let found = pdfLinks(html)
         let offers = { (text: String) in ["pdf", "download", "full text", "fulltext"].contains { text.lowercased().contains($0) } }
         return unique(found.filter { offers($0.text) }.map(\.link) + found.filter { !offers($0.text) }.map(\.link), at: base)
     }
 
-    private static func anchors(_ html: String) -> [(link: String, text: String)] {
-        matches(#"<a\s[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>"#, in: html).map { ($0[1].unmarked, $0[2].unmarked) }
+    private static func pdfLinks(_ html: String) -> [(link: String, text: String)] {
+        matches(#"<a\s[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>"#, in: html).filter { isPDF($0[1]) }.map { ($0[1].unmarked, $0[2].unmarked) }
     }
 
     private static func isPDF(_ link: String) -> Bool {

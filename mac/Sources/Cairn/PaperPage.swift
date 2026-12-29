@@ -148,7 +148,7 @@ struct PaperPage: View {
                 }
                 if model.fetching.contains(paper.id) { HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Looking for a PDF").foregroundStyle(Color.ink2) } } else if paper.files.isEmpty, let missing = model.unavailable[paper.id] {
                     if case .browser(let url) = missing {
-                        Text("\(url.site) should have it, but only lets browsers in. Save the PDF there and drop it here.").foregroundStyle(Color.ink2).fixedSize(horizontal: false, vertical: true)
+                        Text("\(url.site) should have it, but only lets browsers in. \(Browser.all.contains { $0.isConnected() } ? "Open it there and press the Cairn button." : "Save the PDF there and drop it here.")").foregroundStyle(Color.ink2).fixedSize(horizontal: false, vertical: true)
                         Button("Open in browser") { NSWorkspace.shared.open(url) }.buttonStyle(Pill(height: 24))
                     } else { Text("No free PDF found. If you find one, drop the file or its link here.").foregroundStyle(Color.ink2).fixedSize(horizontal: false, vertical: true) }
                     Button("Search the web") { model.searchWeb(for: paper.id) }.buttonStyle(Pill(height: 24))

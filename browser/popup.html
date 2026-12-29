@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Cairn</title>
+<link rel="stylesheet" href="popup.css">
+<body>
+<main aria-live="polite">
+  <p id="state"><span id="mark"></span><span id="word"></span></p>
+  <h1 id="title" hidden></h1>
+  <p id="byline" hidden></p>
+  <p id="help" hidden></p>
+  <p id="pdf" hidden><span class="mark"></span><span class="word"></span></p>
+</main>
+<section id="collections" hidden>
+  <h2>Collections</h2>
+  <div id="shelves"></div>
+</section>
+<footer hidden>
+  <button id="keep" hidden>Save it as a web page</button>
+  <button id="show" hidden>Open in Cairn</button>
+</footer>
+<script src="popup.js"></script>
+</body>
+</html>

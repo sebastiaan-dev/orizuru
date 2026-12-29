@@ -6,6 +6,7 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             Tab("General", systemImage: "gearshape") { GeneralSettings() }
+            Tab("Browser", systemImage: "globe") { BrowserSettings() }
             Tab("Citations", systemImage: "quote.opening") { CitationSettings() }
             Tab("Backups", systemImage: "externaldrive") { BackupSettings() }
         }
@@ -30,6 +31,90 @@ private struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+private struct BrowserSettings: View {
+    @State private var chosen: Browser?
+    @State private var problem: String?
+    /// Goes up when one is set up, since that only changes a file.
+    @State private var changes = 0
+
+    var body: some View {
+        let installed = Browser.all.compactMap { browser in NSWorkspace.shared.urlForApplication(withBundleIdentifier: browser.id).map { (browser, $0) } }
+        Form {
+            Section {
+                if installed.isEmpty { Text("Cairn has a button for Zen, Firefox, Chrome and browsers like it. None of them is on this Mac.").foregroundStyle(.secondary) }
+                ForEach(installed, id: \.0) { browser, app in
+                    let connected = changes >= 0 && browser.isConnected()
+                    LabeledContent {
+                        Button(chosen == browser ? "Hide Steps" : connected ? "Show Steps" : "Set Up…") { withAnimation(.snappy(duration: 0.2)) { chosen == browser ? chosen = nil : setUp(browser) } }
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().frame(width: 26, height: 26)
+                            Text(browser.name)
+                        }
+                    }
+                    if chosen == browser { Steps(browser: browser, app: app) }
+                }
+                if let problem { Text(problem).font(.callout).foregroundStyle(Color.coral) }
+            } header: {
+                Text("Save papers from your browser")
+                Text("One press adds the paper you're looking at, with its PDF, also where you're logged in. The button only looks at a page when you press it, and only talks to Cairn on this Mac.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func setUp(_ browser: Browser) {
+        do {
+            try browser.connect(to: AppModel.bridge)
+            (chosen, problem, changes) = (browser, nil, changes + 1)
+        } catch { problem = "\(browser.name) couldn't be set up: \(error.localizedDescription)" }
+    }
+}
+
+/// None of these browsers lets an app add the button by itself.
+private struct Steps: View {
+    let browser: Browser
+    let app: URL
+
+    private var folder: URL { Bundle.main.bundleURL.appending(path: "Contents/Resources/Browser") }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            switch (browser.family, browser.id) {
+            case (.chromium, _):
+                step(1, "Open the extensions page and turn on Developer mode, at the top right.") { copy("chrome://extensions") }
+                step(2, "Drag the folder “Cairn Button” onto that page.") { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder.appending(path: "Cairn Button")]) } }
+                step(3, "Pin Cairn from the puzzle piece menu.")
+            case (_, "org.mozilla.firefox"):
+                step(1, "Open Firefox's page for trying out add-ons.") { copy("about:debugging#/runtime/this-firefox") }
+                step(2, "Choose Load Temporary Add-on, and pick this file.") { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder.appending(path: "Cairn.xpi")]) } }
+                Text("Firefox forgets it when you quit. It only keeps add-ons that Mozilla has signed, which this one isn't yet.").foregroundStyle(.secondary)
+            default:
+                step(1, "Go to about:config and switch xpinstall.signatures.required to false.") { copy("about:config", also: "xpinstall.signatures.required") }
+                step(2, "Add the button.") { Button("Open in \(browser.name)") { NSWorkspace.shared.open([folder.appending(path: "Cairn.xpi")], withApplicationAt: app, configuration: .init()) } }
+                Text("The first step lets \(browser.name) add extensions Mozilla hasn't signed, from anyone. You can switch it back once the button is signed.").foregroundStyle(.secondary)
+            }
+        }
+        .font(.callout).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func step(_ number: Int, _ text: String, @ViewBuilder _ action: () -> some View = { EmptyView() }) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("\(number).").monospacedDigit().foregroundStyle(.secondary)
+            Text(text).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            action().controlSize(.small)
+        }
+    }
+
+    /// Browsers don't open their own pages for other apps.
+    @ViewBuilder private func copy(_ address: String, also name: String? = nil) -> some View {
+        ForEach([address, name].compactMap(\.self), id: \.self) { text in
+            Button("Copy \(text.count <= 20 ? text : text == name ? "Name" : "Address")") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string) }.help(text)
+        }
     }
 }
 

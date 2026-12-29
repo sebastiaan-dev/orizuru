@@ -134,7 +134,7 @@ extension AppModel {
     }
 
     /// Looks for a PDF that's free to download, starting with `url` if there is one. Only says it failed when `asked`.
-    func fetchPDF(_ id: String, from url: URL? = nil, asked: Bool = false) {
+    @discardableResult func fetchPDF(_ id: String, from url: URL? = nil, asked: Bool = false) -> Task<Void, Never>? {
         fetch(id, asked: asked) { [lookup] details in
             if let url, let file = try? await lookup.download(url) { return .file(file) }
             return await lookup.openCopy(of: details)
@@ -146,9 +146,9 @@ extension AppModel {
         fetch(id, asked: true, failure: "There's no PDF at \(link.site) that Cairn can get") { [lookup] in await lookup.copy(at: link, of: $0) }
     }
 
-    private func fetch(_ id: String, asked: Bool, failure: String = "No free PDF was found", _ look: @escaping @Sendable (Details) async -> Copy) {
-        guard let details = library.papers[id]?.details, fetching.insert(id).inserted else { return }
-        Task {
+    @discardableResult private func fetch(_ id: String, asked: Bool, failure: String = "No free PDF was found", _ look: @escaping @Sendable (Details) async -> Copy) -> Task<Void, Never>? {
+        guard let details = library.papers[id]?.details, fetching.insert(id).inserted else { return nil }
+        return Task {
             defer { fetching.remove(id) }
             let copy = await look(details)
             defer { if case .file(let file) = copy { try? FileManager.default.removeItem(at: file) } }

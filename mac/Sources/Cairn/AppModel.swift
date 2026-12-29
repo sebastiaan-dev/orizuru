@@ -109,13 +109,14 @@ final class AppModel {
     private(set) var unread = 0
 
     init() throws {
-        let support = ProcessInfo.processInfo.environment["CAIRN_DATA"].map { URL(filePath: $0) } ?? URL.applicationSupportDirectory.appending(path: "Cairn")
+        let support = URL.cairn
         files = try FileStore(folder: support.appending(path: "files"))
         library = try Library(database: Database(path: support.appending(path: "library.db").path))
         index = try TextIndex(path: support.appending(path: "text.db").path)
         citer = Citer(builtIn: Bundle.main.resourceURL?.appending(path: "Styles") ?? support, own: support.appending(path: "Styles"))
         shelf = BackupShelf(folder: support.appending(path: "Backups"))
         readFiles()
+        listenToBrowsers()
         Task {
             // Not while the window is still opening.
             try? await Task.sleep(for: .seconds(3))

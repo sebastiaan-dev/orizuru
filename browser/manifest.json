@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "Cairn",
+  "version": "0.1.0",
+  "description": "Saves the paper you're looking at to Cairn, with its PDF.",
+  "action": {
+    "default_title": "Save to Cairn",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "icons": {
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      }
+    }
+  },
+  "minimum_chrome_version": "140",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "button@app.cairn.mac",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "websiteContent"
+        ]
+      }
+    }
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqjS/ph1oBIE6YuA+MLeXsjb7fuIiiSN5Lir1MH+2kYoXY9fDvi4JsQPy51NCsdjpBq0DeQRVk42iOMFjLNE65hywcHPVTcWknMOPJh2dCTSGl9a1xf1NQVt+q6o96DaOX206vvybRlLqx222P+saqkRAjMKhDDtwB5vxtPoVfAZM0ZjzDgMLj0r+//hrFdRMIc1tFx5bR254bBnt21z4r0KZG7nBoiYmEUPOPVm3I9yYsrwBc0Eer9FQalPaGHTt0PYnxVm5BpFbLlB4ps4v3nTtmoUyLPPhC6RHVg/sYhUiH4AnnMjT4HtzW4nHxPWTbvFqqohh0gfE/LuDpNV/NwIDAQAB"
+}
