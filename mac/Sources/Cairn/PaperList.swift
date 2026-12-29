@@ -374,7 +374,7 @@ private struct FilterBar: View {
         }
         .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 11)
         .overlay(alignment: .bottom) { Rectangle().fill(Color.line).frame(height: 1) }
-        .task(id: model.filterAsked) { focused = true }
+        .takesKeyboard($focused, each: model.filterAsked)
     }
 
     /// The most used ones on this page. A tag that's switched on always stays in reach.

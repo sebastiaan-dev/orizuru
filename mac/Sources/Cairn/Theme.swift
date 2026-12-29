@@ -127,6 +127,20 @@ extension View {
         gesture(DragGesture(minimumDistance: 0).onEnded { if hypot($0.translation.width, $0.translation.height) < 5 { action() } }).allowsWindowActivationEvents(true)
     }
 
+    /// Gives a text field the keyboard. SwiftUI forgets about it when the field isn't there yet, which depends on how
+    /// quick the Mac is, so this asks until it's true.
+    func takesKeyboard(_ focus: FocusState<Bool>.Binding, each time: Int = 0) -> some View {
+        task(id: time) {
+            for _ in 0..<40 {
+                focus.wrappedValue = true
+                try? await Task.sleep(for: .milliseconds(50))
+                if Task.isCancelled || NSApp.keyWindow?.firstResponder is NSText { return }
+                focus.wrappedValue = false
+                await Task.yield()
+            }
+        }
+    }
+
     /// Clicking the empty space around a text stops editing it.
     func clickAwayToFinish() -> some View {
         contentShape(.rect).onPress { NSApp.windows.first { $0.firstResponder is NSTextView }?.makeFirstResponder(nil) }

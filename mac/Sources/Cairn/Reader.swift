@@ -518,7 +518,7 @@ private struct FindBar: View {
             Button("Close", systemImage: "xmark") { reader.endFind() }
         }
         .buttonStyle(IconPress(size: 24)).padding(.leading, 15).padding(.trailing, 7).frame(height: 40).modifier(FloatingPanel(radius: 20))
-        .task(id: reader.findAsked) { focused = true }
+        .takesKeyboard($focused, each: reader.findAsked)
     }
 }
 

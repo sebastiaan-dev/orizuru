@@ -45,7 +45,7 @@ private struct NamePanel: View {
             TextField("Name", text: $name).textFieldStyle(.plain).font(.brand(20, .medium)).focused($focused).onSubmit(finish)
             HStack { Spacer(); Button(action, action: finish).buttonStyle(Pill(kind: .primary, height: 30)).disabled(name.trimmed.isEmpty) }
         }
-        .padding(18).frame(width: 420).task { focused = true }
+        .padding(18).frame(width: 420).takesKeyboard($focused)
     }
 
     private func finish() {
@@ -93,8 +93,8 @@ private struct AddPanel: View {
             }
         }
         .frame(width: 640)
+        .takesKeyboard($focused)
         .task {
-            focused = true
             // A link you just copied is most likely what you came to add.
             if let copied = NSPasteboard.general.string(forType: .string)?.trimmed, copied.count < 300, !copied.contains("\n"), let reference = Reference(copied), reference.isPaper { text = copied }
         }
@@ -367,7 +367,7 @@ private struct TagPanel: View {
                 Button("Done") { model.overlay = nil }.buttonStyle(Pill(kind: .primary, height: 30))
             }
         }
-        .padding(18).frame(width: 460).task { focused = true }
+        .padding(18).frame(width: 460).takesKeyboard($focused)
     }
 
     private func add(_ tag: String) {
@@ -432,7 +432,7 @@ private struct Palette: View {
                 }
             }
         }
-        .frame(width: 640).task { focused = true }
+        .frame(width: 640).takesKeyboard($focused)
         .task(id: query) {
             try? await Task.sleep(for: .milliseconds(120))
             if !Task.isCancelled { hits = (try? await model.index.search(query, limit: 12)) ?? [] }
