@@ -37,7 +37,7 @@ struct PDFAppender {
         var reader = Reader(bytes: bytes, at: mark + 9)
         guard let start = try reader.value().whole else { throw Unreadable() }
         newest = start
-        (trailer, usesStreams, next) = (Item(kind: .other, range: 0..<0), try Reader(bytes: bytes, at: start).peek("xref") == false, 0)
+        (trailer, usesStreams, next) = (Item(kind: .other, range: 0..<0), !Reader(bytes: bytes, at: start).peek("xref"), 0)
 
         // The newest list of objects comes first, and leads to the older ones.
         var queue = [start], seen: Set<Int> = [], isFirst = true
