@@ -58,8 +58,9 @@ public enum Identify {
         if let id = clues.arxiv, let found = try await maybe({ try await lookup.arxiv(id) }), clues.stamped || fits(found) { return found }
         if clues.title.count >= 8 {
             let title = String(clues.title.prefix(220))
-            if let found = try await lookup.search(title, limit: 5).first(where: fits) { return found }
-            return try await maybe { try await lookup.openAlex(title).first(where: fits) }
+            // The quicker of the two, and it asks Crossref for the details.
+            if let found = try await maybe({ try await lookup.openAlex(title).first(where: fits) }) { return found }
+            return try await lookup.search(title, limit: 5).first(where: fits)
         }
         return nil
     }
