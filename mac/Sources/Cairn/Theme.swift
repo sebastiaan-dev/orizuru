@@ -137,7 +137,8 @@ extension View {
                 focus.wrappedValue = true
                 try? await Task.sleep(for: .milliseconds(50))
                 if Task.isCancelled { return }
-                if let now = NSApp.keyWindow?.fieldWithKeyboard, now !== before { return }
+                // Notes are no field. They can get the keyboard in between, when nothing else has it.
+                if let window = NSApp.keyWindow, (window.firstResponder as? NSText)?.isFieldEditor == true, window.fieldWithKeyboard !== before { return }
                 focus.wrappedValue = false
                 await Task.yield()
             }
