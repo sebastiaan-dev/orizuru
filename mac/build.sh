@@ -1,0 +1,29 @@
+#!/bin/sh
+# Builds build/Cairn.app. Pass "debug" for a quicker, unoptimised build.
+set -e
+cd "$(dirname "$0")"
+. ./toolchain.sh
+config=${1:-release}
+swift build -c "$config" --product Cairn
+bin=$(swift build -c "$config" --show-bin-path)
+app=build/Cairn.app
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "$bin/Cairn" "$app/Contents/MacOS/"
+cp -R "$bin"/*.bundle "$app/Contents/Resources/"
+cp Resources/*.jpg "$app/Contents/Resources/"
+cp -R Resources/Fonts "$app/Contents/Resources/"
+cp -R Resources/Styles "$app/Contents/Resources/"
+cp Info.plist "$app/Contents/"
+if [ ! -f build/Cairn.icns ] || [ Resources/icon.png -nt build/Cairn.icns ]; then
+  rm -rf build/Cairn.iconset && mkdir -p build/Cairn.iconset
+  for size in 16 32 128 256 512; do
+    sips -z $size $size Resources/icon.png --out "build/Cairn.iconset/icon_${size}x${size}.png" >/dev/null
+    sips -z $((size * 2)) $((size * 2)) Resources/icon.png --out "build/Cairn.iconset/icon_${size}x${size}@2x.png" >/dev/null
+  done
+  iconutil -c icns build/Cairn.iconset -o build/Cairn.icns
+fi
+cp build/Cairn.icns "$app/Contents/Resources/"
+# "-" signs for this Mac only. Set CAIRN_IDENTITY to a Developer ID to share the app.
+codesign --force --deep --options runtime --sign "${CAIRN_IDENTITY:--}" "$app"
+echo "Built mac/$app"

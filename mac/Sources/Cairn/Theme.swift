@@ -1,0 +1,253 @@
+import SwiftUI
+import CairnCore
+
+extension Color {
+    static let canvas = Color(light: 0xF2F2F4, dark: 0x0E0E10)
+    static let panel = Color(light: 0xFFFFFF, dark: 0x161619)
+    static let raised = Color(light: 0xFFFFFF, dark: 0x232327)
+    static let ink = Color(light: 0x1B1B1F, dark: 0xEEEEF1)
+    static let ink2 = Color(light: 0x5E5E68, dark: 0xA3A3AD)
+    static let ink3 = Color(light: 0x777782, dark: 0x82828D)
+    static let accent = Color(light: 0x0E7568, dark: 0x5FCBB8)
+    static let coral = Color(light: 0xCF4A26, dark: 0xF5865F)
+    static let ochre = Color(light: 0xA96F0C, dark: 0xEBB452)
+    static let leaf = Color(light: 0x24814A, dark: 0x62C98B)
+    /// The off-white used for words on the painted sky.
+    static let paper = Color(light: 0xF6F4EE, dark: 0xF6F4EE)
+
+    static let line = Color.primary.opacity(0.08)
+    static let hover = Color.primary.opacity(0.045)
+    static let picked = Color.primary.opacity(0.075)
+
+    init(light: UInt32, dark: UInt32) {
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            let hex = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat(hex >> 16 & 0xff) / 255, green: CGFloat(hex >> 8 & 0xff) / 255, blue: CGFloat(hex & 0xff) / 255, alpha: 1)
+        })
+    }
+}
+
+extension Font {
+    /// Figtree, for titles, notes and the few big words. Everything else is the system face.
+    static func brand(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> Font {
+        Font(NSFont.brand(size, weight))
+    }
+}
+
+extension NSFont {
+    static func brand(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont {
+        let traits = [NSFontDescriptor.TraitKey.weight: weight]
+        let descriptor = NSFontDescriptor(fontAttributes: [.family: "Figtree", .traits: traits])
+        return NSFont(descriptor: descriptor, size: size) ?? .systemFont(ofSize: size, weight: weight)
+    }
+}
+
+enum Wording {
+    static func count(_ n: Int, _ noun: String, _ plural: String? = nil) -> String { "\(n.formatted()) \(n == 1 ? noun : plural ?? noun + "s")" }
+
+    /// How long ago, in steps that make sensible headings.
+    static func moment(_ ms: Int64) -> String {
+        let (date, calendar) = (Date(ms: ms), Calendar.current)
+        if calendar.isDateInToday(date) { return "Today" }
+        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        if calendar.isDate(date, equalTo: .now, toGranularity: .weekOfYear) { return "This week" }
+        if calendar.isDate(date, equalTo: .now, toGranularity: .month) { return "This month" }
+        return calendar.isDate(date, equalTo: .now, toGranularity: .year) ? date.formatted(.dateTime.month(.wide)) : date.formatted(.dateTime.month(.wide).year())
+    }
+}
+
+extension Ink {
+    var color: Color {
+        switch self {
+        case .yellow: Color(light: 0xF2C230, dark: 0xF2C230)
+        case .green: Color(light: 0x63B96B, dark: 0x63B96B)
+        case .blue: Color(light: 0x55A6E8, dark: 0x55A6E8)
+        case .pink: Color(light: 0xF0788C, dark: 0xF0788C)
+        case .purple: Color(light: 0xA585E6, dark: 0xA585E6)
+        }
+    }
+}
+
+// MARK: Controls
+
+struct Pill: ButtonStyle {
+    enum Kind { case primary, plain, onSky }
+    var kind = Kind.plain
+    var height: CGFloat = 28
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        Hover { hovering in
+            configuration.label
+                .font(.system(size: height > 34 ? 14 : 13, weight: .medium))
+                .foregroundStyle(kind == .primary ? Color.panel : kind == .onSky ? Color(light: 0x0F4A4D, dark: 0x0F4A4D) : .ink)
+                .padding(.horizontal, height * 0.46)
+                .frame(height: height)
+                .background(kind == .primary ? Color.ink.opacity(hovering ? 0.86 : 1) : kind == .onSky ? .paper.opacity(hovering ? 1 : 0.94) : hovering ? .picked : .hover, in: .capsule)
+                .contentShape(.capsule)
+                .opacity(enabled ? 1 : 0.35)
+                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        }
+    }
+}
+
+/// A bare icon that shows its shape on hover.
+struct IconPress: ButtonStyle {
+    var size: CGFloat = 28
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        Hover { hovering in
+            configuration.label.labelStyle(.iconOnly)
+                .font(.system(size: size * 0.48, weight: .medium)).foregroundStyle(hovering ? Color.ink : .ink2)
+                .frame(width: size, height: size)
+                .background(configuration.isPressed ? Color.picked : hovering ? .hover : .clear, in: .rect(cornerRadius: size * 0.25))
+                .contentShape(.rect).opacity(enabled ? 1 : 0.35)
+        }
+    }
+}
+
+extension View {
+    /// Like a tap, but it also counts on the click that brings the window forward. Links and buttons inside still win.
+    func onPress(_ action: @escaping () -> Void) -> some View {
+        gesture(DragGesture(minimumDistance: 0).onEnded { if hypot($0.translation.width, $0.translation.height) < 5 { action() } })
+    }
+
+    /// Clicking the empty space around a text stops editing it.
+    func clickAwayToFinish() -> some View {
+        contentShape(.rect).onPress { NSApp.windows.first { $0.firstResponder is NSTextView }?.makeFirstResponder(nil) }
+    }
+}
+
+struct Hover<Content: View>: View {
+    @ViewBuilder var content: (Bool) -> Content
+    @State private var hovering = false
+    var body: some View { content(hovering).onHover { hovering = $0 } }
+}
+
+struct Segments<Value: Hashable>: View {
+    @Binding var selection: Value
+    let options: [(Value, String)]
+    @Namespace private var space
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.0) { value, name in
+                Button { withAnimation(.snappy(duration: 0.2)) { selection = value } } label: {
+                    Text(name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(selection == value ? Color.ink : .ink2)
+                        .padding(.horizontal, 12).frame(height: 24).contentShape(.capsule)
+                        .background { if selection == value { Capsule().fill(Color(light: 0xFFFFFF, dark: 0x3C3C43)).shadow(color: .black.opacity(0.12), radius: 2, y: 1).matchedGeometryEffect(id: 0, in: space) } }
+                }
+                .buttonStyle(.plain).accessibilityAddTraits(selection == value ? .isSelected : [])
+            }
+        }
+        .padding(2).background(Color.picked, in: .capsule)
+    }
+}
+
+struct Keys: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.system(size: 11, weight: .medium)).opacity(0.55) }
+}
+
+/// How far you are with a paper: dashed when unread, filling up while reading, ticked when done.
+struct Mark: View {
+    let stage: Stage
+    var progress = 0.0
+    var size: CGFloat = 14
+
+    init(_ paper: Paper) { (stage, progress) = (paper.stage, paper.progress) }
+    init(stage: Stage, progress: Double = 0.5) { (self.stage, self.progress) = (stage, progress) }
+
+    var body: some View {
+        ZStack {
+            switch stage {
+            case .unread: Circle().strokeBorder(Color.ink3, style: StrokeStyle(lineWidth: 1.5, dash: [2.2, 2]))
+            case .reading:
+                Circle().strokeBorder(Color.ochre, lineWidth: 1.5)
+                Wedge(fraction: progress).fill(Color.ochre).padding(3)
+            case .read:
+                Circle().fill(Color.accent)
+                Image(systemName: "checkmark").font(.system(size: size * 0.5, weight: .heavy)).foregroundStyle(Color.panel)
+            }
+        }
+        .frame(width: size, height: size).help(stage.name).accessibilityLabel(stage.name)
+    }
+
+    private struct Wedge: Shape {
+        var fraction: Double
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            let center = CGPoint(x: rect.midX, y: rect.midY)
+            path.move(to: center)
+            path.addArc(center: center, radius: rect.width / 2, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * max(0.06, fraction)), clockwise: false)
+            path.closeSubpath()
+            return path
+        }
+    }
+}
+
+/// The painted morning, for the few moments that deserve it.
+struct Sky: View {
+    var full = false
+    private static let banner = load("sky"), whole = load("sky-full")
+    private static func load(_ name: String) -> NSImage? { Bundle.main.url(forResource: name, withExtension: "jpg").flatMap(NSImage.init(contentsOf:)) }
+
+    var body: some View {
+        GeometryReader { box in
+            if let image = full ? Self.whole : Self.banner {
+                Image(nsImage: image).resizable().scaledToFill().frame(width: box.size.width, height: box.size.height, alignment: full ? .center : box.size.width < 660 ? .bottomLeading : .bottomTrailing).clipped()
+            } else {
+                Color(light: 0x1F6B70, dark: 0x1F6B70)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Lets the desktop glow through the sidebar, as native Mac sidebars do.
+struct Vibrancy: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        (view.material, view.blendingMode, view.state) = (.sidebar, .behindWindow, .followsWindowActiveState)
+        return view
+    }
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
+struct FloatingPanel: ViewModifier {
+    var radius: CGFloat = 16
+    func body(content: Content) -> some View {
+        content
+            // Not glass: that picks light or dark by what's behind it, and flips when a card passes underneath.
+            .background(Color.raised.opacity(0.84), in: .rect(cornerRadius: radius))
+            .background { RoundedRectangle(cornerRadius: radius).fill(.regularMaterial) }
+            .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(Color.line) }
+            .shadow(color: .black.opacity(0.18), radius: 32, y: 14)
+    }
+}
+
+extension AttributedString {
+    /// From the few tags citations use.
+    init(citation html: String, size: CGFloat) {
+        var out = AttributedString()
+        var open: [String] = []
+        for part in html.matches(of: /<(\/?)([a-z]+)([^>]*)>|[^<]+|</) {
+            guard let tag = part.output.2 else {
+                var run = AttributedString(String(part.0).replacing("&#38;", with: "&").replacing("&amp;", with: "&").replacing("&#60;", with: "<").replacing("&lt;", with: "<").replacing("&#62;", with: ">").replacing("&gt;", with: ">"))
+                var font = Font.system(size: open.contains("sup") || open.contains("sub") ? size * 0.75 : size)
+                if open.contains("i") { font = font.italic() }
+                if open.contains("b") { font = font.bold() }
+                if open.contains("caps") { font = font.smallCaps() }
+                run.font = font
+                if open.contains("sup") { run.baselineOffset = size * 0.35 }
+                out += run
+                continue
+            }
+            if part.output.1 == "/" { _ = open.popLast() } else { open.append(part.output.3?.contains("small-caps") == true ? "caps" : String(tag)) }
+        }
+        self = out
+    }
+}
