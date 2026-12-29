@@ -61,13 +61,7 @@ struct PaperList: View {
                 LazyVStack(alignment: .leading, spacing: 1, pinnedViews: .sectionHeaders) {
                     ForEach(sections, id: \.name) { section in
                         Section {
-                            ForEach(section.papers, id: \.[rowIn: section.name]) { paper in
-                                PaperRow(paper: paper, snippet: section.name == AppModel.insideTitle ? model.hit(for: paper)?.snippet : nil, highlights: marks[paper.id] ?? 0, busy: model.looking.contains(paper.id) || model.fetching.contains(paper.id),
-                                         focused: cursor == paper.id, picked: picked.contains(paper.id), picking: !picked.isEmpty) { toggle(paper.id) } open: { open(paper) }
-                                    .equatable()
-                                    .draggable((picked.contains(paper.id) ? Array(picked) : [paper.id]).joined(separator: "\n")) { Text(picked.contains(paper.id) && picked.count > 1 ? "\(picked.count) papers" : paper.title).lineLimit(1).padding(10) }
-                                    .contextMenu { PaperMenu(papers: picked.contains(paper.id) ? chosen : [paper]) }
-                            }
+                            ForEach(section.papers, id: \.[rowIn: section.name]) { row($0, in: section.name, highlights: marks[$0.id] ?? 0) }
                         } header: {
                             HStack(spacing: 7) {
                                 Text(section.name).fontWeight(.medium)
@@ -88,27 +82,7 @@ struct PaperList: View {
             .onChange(of: ids) { picked.formIntersection(ids) }
             .onCommand(#selector(NSResponder.selectAll(_:))) { picked = Set(ids) }
             .onKeyPress(phases: [.down, .repeat]) { press in
-                guard !ids.isEmpty, press.modifiers.isDisjoint(with: [.command, .option, .control]) else { return .ignored }
-                let at = cursor.flatMap(ids.firstIndex)
-                let paper = cursor.flatMap { model.library.papers[$0] }
-                switch press.key {
-                case .downArrow, "j": cursor = ids[min((at ?? -1) + 1, ids.count - 1)]
-                case .upArrow, "k": cursor = ids[max((at ?? 1) - 1, 0)]
-                case .return: if let paper { open(paper) }
-                case "r": if let paper { model.read(paper) }
-                case "e": if let cursor { model.overlay = .details(cursor) }
-                case "c": if let cursor { model.overlay = .cite(picked.isEmpty ? [cursor] : chosen.map(\.id)) }
-                case "t": if let cursor { model.overlay = .tags(picked.isEmpty ? [cursor] : Array(picked)) }
-                case "x": if let cursor { toggle(cursor) }
-                case .delete, .deleteForward, "\u{7F}":
-                    if !picked.isEmpty { model.delete(.paper, Array(picked)) } else if let at {
-                        cursor = ids.count > 1 ? ids[at + 1 < ids.count ? at + 1 : at - 1] : nil
-                        model.delete(.paper, [ids[at]])
-                    }
-                case .escape:
-                    if !picked.isEmpty { picked = [] } else if cursor != nil { cursor = nil } else if model.filtering { model.clearFilter() } else { return .ignored }
-                default: return .ignored
-                }
+                guard act(on: press, ids) else { return .ignored }
                 if let cursor, let section = sections.first(where: { $0.papers.contains { $0.id == cursor } }) { scroll.scrollTo(section.name + cursor) }
                 return .handled
             }
@@ -117,6 +91,42 @@ struct PaperList: View {
             if !picked.isEmpty { SelectionBar(papers: chosen) { picked = [] }.padding(.bottom, 18).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
         .animation(.snappy(duration: 0.2), value: picked.isEmpty)
+    }
+
+    private func row(_ paper: Paper, in section: String, highlights: Int) -> some View {
+        let isPicked = picked.contains(paper.id)
+        let snippet = section == AppModel.insideTitle ? model.hit(for: paper)?.snippet : nil
+        let busy = model.looking.contains(paper.id) || model.fetching.contains(paper.id)
+        return PaperRow(paper: paper, snippet: snippet, highlights: highlights, busy: busy, focused: cursor == paper.id, picked: isPicked, picking: !picked.isEmpty) { toggle(paper.id) } open: { open(paper) }
+            .equatable()
+            .draggable((isPicked ? Array(picked) : [paper.id]).joined(separator: "\n")) { Text(isPicked && picked.count > 1 ? "\(picked.count) papers" : paper.title).lineLimit(1).padding(10) }
+            .contextMenu { PaperMenu(papers: isPicked ? chosen : [paper]) }
+    }
+
+    /// False for keys that do nothing here.
+    private func act(on press: KeyPress, _ ids: [String]) -> Bool {
+        guard !ids.isEmpty, press.modifiers.isDisjoint(with: [.command, .option, .control]) else { return false }
+        let at = cursor.flatMap(ids.firstIndex)
+        let paper = cursor.flatMap { model.library.papers[$0] }
+        switch press.key {
+        case .downArrow, "j": cursor = ids[min((at ?? -1) + 1, ids.count - 1)]
+        case .upArrow, "k": cursor = ids[max((at ?? 1) - 1, 0)]
+        case .return: if let paper { open(paper) }
+        case "r": if let paper { model.read(paper) }
+        case "e": if let cursor { model.overlay = .details(cursor) }
+        case "c": if let cursor { model.overlay = .cite(picked.isEmpty ? [cursor] : chosen.map(\.id)) }
+        case "t": if let cursor { model.overlay = .tags(picked.isEmpty ? [cursor] : Array(picked)) }
+        case "x": if let cursor { toggle(cursor) }
+        case .delete, .deleteForward, "\u{7F}":
+            if !picked.isEmpty { model.delete(.paper, Array(picked)) } else if let at {
+                cursor = ids.count > 1 ? ids[at + 1 < ids.count ? at + 1 : at - 1] : nil
+                model.delete(.paper, [ids[at]])
+            }
+        case .escape:
+            if !picked.isEmpty { picked = [] } else if cursor != nil { cursor = nil } else if model.filtering { model.clearFilter() } else { return false }
+        default: return false
+        }
+        return true
     }
 
     /// In the order they're listed.

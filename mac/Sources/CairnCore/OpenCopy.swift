@@ -123,7 +123,8 @@ extension Lookup {
                 (work.title ?? "").unmarked.letters == details.title.letters && (work.publication_year.flatMap { year in Int(details.year).map { abs($0 - year) <= 3 } } ?? true)
             }
         }
-        return works.flatMap { $0.locations ?? [] }.enumerated().sorted { ($0.element.is_oa == true ? 0 : 1, $0.offset) < ($1.element.is_oa == true ? 0 : 1, $1.offset) }.map(\.element)
+        let all = works.flatMap { $0.locations ?? [] }
+        return all.filter { $0.is_oa == true } + all.filter { $0.is_oa != true }
     }
 
     /// Repositories, publishers and authors' own pages all link to the PDF from the paper's page.
