@@ -34,8 +34,7 @@ extension Lookup {
         let named = Reference.arxiv(in: text).map(Reference.arxiv) ?? Reference.dois(in: text).first.map(Reference.doi)
         if let named, let found = try? await find(named).first, fits(found) { return found }
         let title = Citation(text).title
-        if title.count > 10, let found = try? await titled(title), fits(found) { return found }
-        return (try? await search(String(text.prefix(300)), limit: 4))?.first(where: fits)
+        return try? await paper(titled: title.count > 10 ? title : String(text.prefix(200)), in: text, fits: fits)
     }
 
     /// The paper that comes closest to a title, with all its details. It may still be another one.
@@ -113,5 +112,6 @@ final class Pauses: @unchecked Sendable {
     private var until: [String: Date] = [:]
 
     func isPaused(_ host: String?) -> Bool { lock.withLock { until[host ?? ""].map { $0 > .now } ?? false } }
+    func resume(_ host: String) { lock.withLock { until[host] = nil } }
     func pause(_ host: String?, for time: TimeInterval) { lock.withLock { until[host ?? ""] = .now + min(time, 24 * 3600) } }
 }

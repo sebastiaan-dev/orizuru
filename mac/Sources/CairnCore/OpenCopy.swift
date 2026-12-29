@@ -163,8 +163,8 @@ extension Lookup {
 
     /// Asks once. There's always another place to look.
     private func fetch(_ address: String) async -> (Data, URL)? {
-        guard let url = URL(string: address), !Pauses.shared.isPaused(url.host()), let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return (data, response.url ?? url)
+        guard let url = URL(string: address), !Pauses.shared.isPaused(url.host()), let (data, response) = try? await ask(url), response?.statusCode == 200 else { return nil }
+        return (data, response?.url ?? url)
     }
 }
 

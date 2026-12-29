@@ -29,8 +29,80 @@ private struct GeneralSettings: View {
                     Text("Brings in papers, PDFs, collections, tags, notes and highlights. Zotero itself isn't changed, and doing it again only adds what's new.")
                 }
             }
+            OpenAlexSettings()
         }
         .formStyle(.grouped)
+    }
+}
+
+private struct OpenAlexSettings: View {
+    @Environment(AppModel.self) private var model
+    @State private var typed = ""
+    @State private var saved: String?
+    @State private var state: KeyState?
+    @State private var busy = false
+    @State private var problem: String?
+
+    var body: some View {
+        Section {
+            LabeledContent {
+                if let saved {
+                    Text("••••\(saved.suffix(4))").monospaced().foregroundStyle(.secondary)
+                    Button("Remove") { save(nil) }
+                } else { Button("Get a Key") { NSWorkspace.shared.open(URL(string: "https://openalex.org/settings/api-key")!) } }
+            } label: {
+                Text("OpenAlex")
+                Text("Finds papers that have no DOI, and free PDFs. Without a key, everyone on your network shares about 100 searches a day. A free key gives you about 1,000 of your own.")
+            }
+            if saved == nil {
+                HStack {
+                    SecureField("Key", text: $typed, prompt: Text("Paste your key")).onSubmit(use)
+                    Button("Use Key", action: use).disabled(typed.trimmed.isEmpty || busy)
+                }
+            }
+            if busy { HStack(spacing: 7) { ProgressView().controlSize(.mini); Text("Asking OpenAlex") }.font(.callout).foregroundStyle(.secondary) }
+            else if let problem { Text(problem).font(.callout).foregroundStyle(Color.coral) }
+            else if let words { Text(words).font(.callout).foregroundStyle(.secondary) }
+        }
+        .task {
+            saved = model.openAlexKey.value
+            if let saved { await check(saved) }
+        }
+    }
+
+    private var words: String? {
+        switch state {
+        case .works(let left?, let daily?): "It works. \(left.formatted()) of today's \(daily.formatted()) searches are left."
+        case .works: "It works."
+        case .waiting: "It starts working once you click the link OpenAlex emailed you."
+        case .unchecked where saved != nil: "OpenAlex can't be reached, so it hasn't been checked."
+        case .unknown, .unchecked, nil: nil
+        }
+    }
+
+    private func use() {
+        let key = typed.trimmed
+        guard !key.isEmpty, !busy else { return }
+        Task {
+            await check(key)
+            if state != .unknown { save(key) }
+        }
+    }
+
+    private func check(_ key: String) async {
+        (busy, problem) = (true, nil)
+        state = await model.lookup.check(openAlexKey: key)
+        if state == .unknown { problem = saved == nil ? "OpenAlex doesn't know this key. Copy it again from its settings page." : "OpenAlex doesn't know this key anymore. Remove it and paste your new one." }
+        busy = false
+    }
+
+    private func save(_ key: String?) {
+        do {
+            try model.openAlexKey.set(key)
+            (saved, typed) = (key, "")
+            if key == nil { (state, problem) = (nil, nil) }
+            model.lookup.openAlexKeyChanged()
+        } catch { problem = "The key couldn't be \(key == nil ? "removed" : "saved"). \(error.localizedDescription)" }
     }
 }
 

@@ -70,7 +70,8 @@ final class AppModel {
     let files: FileStore
     let index: TextIndex
     let citer: Citer
-    let lookup = Lookup()
+    let lookup: Lookup
+    let openAlexKey = Secret("openalex-key", in: .cairn)
     let shelf: BackupShelf
     @ObservationIgnored let search = PaperSearch()
     @ObservationIgnored var foundBefore: [Cited: Found] = [:]
@@ -130,6 +131,7 @@ final class AppModel {
 
     init() throws {
         let support = URL.cairn
+        lookup = Lookup { [openAlexKey] in openAlexKey.value }
         files = try FileStore(folder: support.appending(path: "files"))
         library = try Library(database: Database(path: support.appending(path: "library.db").path))
         index = try TextIndex(path: support.appending(path: "text.db").path)

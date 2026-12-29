@@ -47,12 +47,15 @@ public struct Found: Hashable, Sendable {
 }
 
 /// Finds out about papers from Crossref, DataCite, arXiv, Semantic Scholar and publishers' own pages. OpenAlex knows much too,
-/// but gives away only about a hundred searches a day, so it's asked last. Asking it for one paper by its DOI is always free.
+/// but without a key gives away only about a hundred searches a day. Asking it for one paper by its DOI is always free.
 public struct Lookup: Sendable {
     let session: URLSession
+    let openAlexKey: @Sendable () async -> String?
 
-    public init() {
-        let configuration = URLSessionConfiguration.ephemeral
+    public init(openAlexKey: @escaping @Sendable () async -> String? = { ProcessInfo.processInfo.environment["OPENALEX_API_KEY"] }) { self.init(.ephemeral, openAlexKey: openAlexKey) }
+
+    init(_ configuration: URLSessionConfiguration, openAlexKey: @escaping @Sendable () async -> String?) {
+        self.openAlexKey = openAlexKey
         configuration.timeoutIntervalForRequest = 25
         configuration.httpAdditionalHeaders = ["User-Agent": "Cairn/0.1 (Macintosh; reference manager)"]
         session = URLSession(configuration: configuration)
@@ -169,15 +172,14 @@ public struct Lookup: Sendable {
         let busy = LookupError("\(url.host() ?? "The site") is busy. Try again later.")
         if Pauses.shared.isPaused(url.host()) { throw busy }
         for attempt in 0..<4 {
-            let (data, response) = try await session.data(from: url)
-            switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+            let (data, response) = try await ask(url)
+            switch response?.statusCode ?? 0 {
             case 200: return data
             case 404, 400, 410: return nil
             case 429, 503:
-                // Some say how long, which can be until tomorrow.
-                let wait = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init) ?? Double(1 + attempt)
-                if wait > 12 { Pauses.shared.pause(url.host(), for: wait); throw busy }
-                if attempt < 3 { try await Task.sleep(for: .seconds(wait)) }
+                if Pauses.shared.isPaused(url.host()) { throw busy }
+                let wait = response?.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init) ?? Double(1 + attempt)
+                if attempt < 3 { try await Task.sleep(for: .seconds(min(wait, 12))) }
             case 401, 403: throw LookupError("\(url.host() ?? "That site") doesn't let apps in. Try the paper's DOI or title instead.")
             case let status: throw LookupError("\(url.host() ?? "The site") answered with an error (\(status)).")
             }

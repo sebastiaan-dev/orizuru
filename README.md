@@ -14,6 +14,9 @@ A native Mac app for collecting, reading and citing papers. An alternative to Zo
 - **Cite** in any CSL style, copy BibTeX, or keep a `.bib` file up to date for LaTeX.
 - **Import** from Zotero (papers, PDFs, collections, tags, notes, highlights), BibTeX and RIS. Zotero's own files are only read.
 
+OpenAlex allows about a hundred searches a day for everyone on your network, and about a thousand with a free key of your own.
+You can add one in Cairn's settings. It's kept in a file only you can read, and stays out of Cairn's backups.
+
 Everything stays in `~/Library/Application Support/Cairn`, with a backup for each day something changed.
 PDFs are never modified: highlights live in the library.
 
