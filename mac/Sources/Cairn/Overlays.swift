@@ -16,6 +16,7 @@ struct OverlayView: View {
                     case .details(let id): if let paper = model.library.papers[id] { DetailsPanel(paper: paper, room: window.size.height * 0.84 - 120) }
                     case .cite(let ids): CitePanel(ids: ids, room: window.size.height * 0.84 - 190)
                     case .tags(let ids): TagPanel(ids: ids)
+                    case .merge(let ids): MergeCard(ids: ids).padding(20).frame(width: 620)
                     case .newCollection(let parent, let papers): NamePanel(title: parent == nil ? "New collection" : "New collection in \(model.library.collections[parent ?? ""]?.name ?? "")", action: "Create") { model.addCollection($0, in: parent, with: papers) }
                     case .renameCollection(let id): NamePanel(title: "Rename collection", action: "Rename", name: model.library.collections[id]?.name ?? "") { model.rename(id, $0) }
                     }
@@ -490,6 +491,7 @@ private struct Palette: View {
         all.append(Item("home", "book", "Go to Reading", keys: "⌘0") { model.place = .home })
         all.append(Item("all", "tray.full", "Go to All papers", keys: "⌘1") { model.place = .all })
         all.append(Item("highlights", "highlighter", "Go to Highlights", keys: "⌘2") { model.place = .highlights })
+        if !model.library.papers.isEmpty { all.append(Item("duplicates", "doc.on.doc", "Find duplicates") { model.place = .duplicates }) }
         all.append(Item("import", "square.and.arrow.down", "Import files", "PDF, BibTeX, RIS or a citation style", keys: "⌘I") { model.choosingImport = true })
         all.append(Item("zotero", "tray.and.arrow.down", "Import from Zotero", "Only adds what's new") { model.chooseZotero() })
         all.append(Item("settings", "gearshape", "Settings", keys: "⌘,") { openSettings() })

@@ -5,7 +5,7 @@ extension AppModel {
     /// Opens the paper at a highlight.
     func open(_ mark: Highlight) {
         guard let paper = library.papers[mark.paper] else { return }
-        read(paper, at: Jump(page: mark.page, highlight: mark.id))
+        read(paper, at: Jump(page: mark.page, file: mark.file, highlight: mark.id))
     }
 
     func setComment(_ id: String, _ comment: String) {

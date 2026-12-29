@@ -1,7 +1,7 @@
 import CairnCore
 import SwiftUI
 
-enum Place: Hashable { case home, all, highlights, collection(String), tag(String), author(String), paper(String), reader(String) }
+enum Place: Hashable { case home, all, highlights, duplicates, collection(String), tag(String), author(String), paper(String), reader(String) }
 
 extension Place {
     /// Pages that list papers, and so can be searched.
@@ -42,6 +42,7 @@ enum Overlay: Equatable {
     case details(String)
     case cite([String])
     case tags([String])
+    case merge([String])
     case newCollection(parent: String?, papers: [String])
     case renameCollection(String)
 }
@@ -49,6 +50,8 @@ enum Overlay: Equatable {
 /// Where the reader should open, when it isn't where you left off.
 struct Jump: Equatable {
     var page: Int
+    /// Another PDF than the paper's main one.
+    var file: String?
     var highlight: String?
     var words: String?
 }
@@ -99,6 +102,8 @@ final class AppModel {
     @ObservationIgnored private var following = false
     @ObservationIgnored private var sidebarBefore: Bool?
     @ObservationIgnored var jump: Jump?
+    /// The PDF being read, when it isn't the paper's main one.
+    private(set) var otherFile: String?
     var sidebar = true
     /// The PDF that's open, for the menus and shortcuts.
     var reader: Reader?
@@ -144,6 +149,17 @@ final class AppModel {
 
     // MARK: Lists
 
+    @ObservationIgnored private var paired: (revision: Int, value: [[Paper]])?
+
+    /// Papers that seem to be here more than once. Kept, because pages ask at every change.
+    var duplicates: [[Paper]] {
+        let revision = library.revision
+        if let paired, paired.revision == revision { return paired.value }
+        let value = library.duplicates
+        paired = (revision, value)
+        return value
+    }
+
     var rootCollections: [Collection] { children(of: nil) }
 
     func children(of parent: String?) -> [Collection] {
@@ -180,6 +196,7 @@ final class AppModel {
         case .home: "Reading"
         case .all: "All papers"
         case .highlights: "Highlights"
+        case .duplicates: "Duplicates"
         case .collection(let id): library.collections[id]?.name ?? "Collection"
         case .tag(let tag): tag
         case .author(let name): name
@@ -347,7 +364,7 @@ final class AppModel {
         switch place {
         case .collection(let id): library.collections[id] != nil
         case .paper(let id), .reader(let id): library.papers[id] != nil
-        case .home, .all, .highlights, .tag, .author: true
+        case .home, .all, .highlights, .duplicates, .tag, .author: true
         }
     }
 
@@ -406,6 +423,7 @@ final class AppModel {
         }
         guard files.url(file.name) != nil else { problem = "This paper's PDF is missing from Cairn's folder."; return }
         self.jump = jump
+        otherFile = jump?.file.flatMap { other in other != file.name && paper.files.contains { $0.name == other && $0.isPDF } ? other : nil }
         overlay = nil
         var fields: [String: Json] = ["opened": .number(Double(Date.now.ms))]
         if paper.stage == .unread { fields["stage"] = .string(Stage.reading.rawValue) }

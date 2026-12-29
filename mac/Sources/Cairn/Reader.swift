@@ -49,6 +49,8 @@ final class Reader {
     }
 
     private var isOpen = false
+    /// Only the main PDF keeps its place.
+    private var isMain: Bool { model.library.papers[paper]?.pdf?.name == file }
 
     func open() {
         guard !isOpen, let url = model.files.url(file), let document = PDFDocument(url: url) else { return }
@@ -76,7 +78,7 @@ final class Reader {
             watch(NSView.boundsDidChangeNotification, clip) { if $0.spot != nil { $0.settle() } }
         }
         // The view needs its size before it can go anywhere.
-        let (jump, last) = (model.jump, model.library.papers[paper]?.page ?? 0)
+        let (jump, last) = (model.jump, isMain ? model.library.papers[paper]?.page ?? 0 : 0)
         model.jump = nil
         DispatchQueue.main.async { [self] in
             view.layoutDocumentView()
@@ -122,7 +124,7 @@ final class Reader {
     }
 
     private func remember() {
-        guard isOpen, model.library.papers[paper] != nil else { return }
+        guard isOpen, isMain else { return }
         model.library.set(.paper, paper, ["page": .number(Double(page)), "pageCount": .number(Double(pages))])
     }
 

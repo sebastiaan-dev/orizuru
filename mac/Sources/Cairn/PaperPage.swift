@@ -28,6 +28,14 @@ struct PaperPage: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 24) {
                             heading
+                            if let group = model.duplicates.first(where: { $0.contains { $0.id == paper.id } }) {
+                                HStack(spacing: 9) {
+                                    Image(systemName: "doc.on.doc").font(.system(size: 12, weight: .medium)).foregroundStyle(Color.ink3)
+                                    Text("You seem to have this paper \(group.count == 2 ? "twice" : "\(group.count) times").").foregroundStyle(Color.ink2)
+                                    Button("Compare") { model.overlay = .merge(group.map(\.id)) }.buttonStyle(TextPress())
+                                }
+                                .font(.system(size: 13))
+                            }
                             if !beside { properties }
                             abstract
                             section("Notes") { NoteEditor(paper: paper, size: 15.5, minHeight: 90).id(paper.id) }
@@ -163,7 +171,7 @@ struct PaperPage: View {
     }
 
     private func open(_ file: Paper.File) {
-        if file == paper.pdf { model.read(paper) } else if let url = model.files.url(file.name) { NSWorkspace.shared.open(url) }
+        if file == paper.pdf { model.read(paper) } else if file.isPDF { model.read(paper, at: Jump(page: 0, file: file.name)) } else if let url = model.files.url(file.name) { NSWorkspace.shared.open(url) }
     }
 
     private func attach(_ urls: [URL]) {

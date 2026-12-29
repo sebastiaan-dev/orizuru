@@ -74,6 +74,7 @@ struct CairnCommands: Commands {
             Button("Go to Reading") { model.place = .home }.keyboardShortcut("0")
             Button("Go to All Papers") { model.place = .all }.keyboardShortcut("1")
             Button("Go to Highlights") { model.place = .highlights }.keyboardShortcut("2")
+            Button("Find Duplicates") { model.place = .duplicates }
         }
     }
 }

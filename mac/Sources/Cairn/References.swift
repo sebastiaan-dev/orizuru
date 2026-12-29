@@ -134,10 +134,10 @@ struct ReferencesSection: View {
             if items.count > 8 { Button(whole ? "Show less" : "Show all \(items.count)") { whole.toggle() }.buttonStyle(TextPress()) }
             if asking { HStack(spacing: 7) { ProgressView().controlSize(.mini); Text("Asking Semantic Scholar") }.font(.system(size: 13)).foregroundStyle(Color.ink2) }
             else if failed { HStack(spacing: 10) { Text("Semantic Scholar is busy or can't be reached."); Button("Try again") { tries += 1 }.buttonStyle(Pill(height: 24)) }.font(.system(size: 13)).foregroundStyle(Color.ink2) }
-            else if items.isEmpty { Text(side == .cites ? (paper.pdf == nil ? "Its references show up here once it has a PDF." : model.unread > 0 ? "Its PDF is still being read." : "No list of references was found in the PDF.") : "Nothing is known to cite it yet.").font(.system(size: 13)).foregroundStyle(Color.ink3) }
+            else if items.isEmpty { Text(side == .cites ? (paper.pdf == nil ? "Its references will show up here once it has a PDF." : model.unread > 0 ? "Its PDF is still being read." : "No list of references was found in the PDF.") : "Nothing is known to cite it yet.").font(.system(size: 13)).foregroundStyle(Color.ink3) }
         }
         .task(id: Inputs(file: paper.pdf?.name, read: model.unread == 0, papers: model.library.papers.count, asked: related?.asked)) { await arrange() }
-        .task(id: "\(side) \(tries)") { if side == .citedBy { await ask() } }
+        .task(id: "\(side) \(tries) \(paper.pdf == nil)") { if side == .citedBy || paper.pdf == nil { await ask() } }
         .onChange(of: side) { (whole, opened) = (false, nil) }
     }
 

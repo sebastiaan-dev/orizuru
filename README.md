@@ -8,6 +8,7 @@ A native Mac app for collecting, reading and citing papers. An alternative to Zo
 - **Save from your browser** with one press: the paper you're looking at, with its PDF, also where you're logged in.
 - **Read** in the app, highlight in five colours, comment, and keep Markdown notes with formulas.
 - **Follow references**: click a citation in a PDF to see which paper it is, and add it. Each paper lists what it cites and what cites it.
+- **Merge duplicates**, such as a preprint and what was published. Notes, highlights, PDFs and tags of both are kept.
 - **Search** titles, authors, notes, highlights and the text inside every PDF.
 - **Cite** in any CSL style, copy BibTeX, or keep a `.bib` file up to date for LaTeX.
 - **Import** from Zotero (papers, PDFs, collections, tags, notes, highlights), BibTeX and RIS. Zotero's own files are only read.

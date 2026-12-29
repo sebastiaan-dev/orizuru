@@ -47,8 +47,9 @@ struct Shell: View {
         switch model.place {
         case .home: HomePage()
         case .highlights: HighlightsPage()
+        case .duplicates: DuplicatesPage()
         case .paper(let id): if let paper = model.library.papers[id] { PaperPage(paper: paper).id(id) } else { HomePage() }
-        case .reader(let id): if let paper = model.library.papers[id], let file = paper.pdf { ReaderPage(paper: paper, file: file, model: model).id(id + file.name) } else { HomePage() }
+        case .reader(let id): if let paper = model.library.papers[id], let file = paper.files.first(where: { $0.name == model.otherFile }) ?? paper.pdf { ReaderPage(paper: paper, file: file, model: model).id(id + file.name) } else { HomePage() }
         case .all, .collection, .tag, .author: ListPage(place: model.place).id(model.place)
         }
     }

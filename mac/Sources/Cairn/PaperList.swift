@@ -13,6 +13,7 @@ struct ListPage: View {
                     Picker("Sort by", selection: $model.order) { ForEach(Order.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.inline)
                 } label: { HStack(spacing: 5) { Image(systemName: "arrow.up.arrow.down").font(.system(size: 10, weight: .semibold)); Text(model.order.rawValue) } }
                     .menuStyle(.button).menuIndicator(.hidden).buttonStyle(Pill()).help("Sort by")
+                if place == .all, !model.duplicates.isEmpty { Button(Wording.count(model.duplicates.count, "duplicate")) { model.place = .duplicates }.buttonStyle(Pill()).help("Papers you seem to have more than once") }
                 Button("Find Papers", systemImage: "line.3.horizontal.decrease") { model.filtering ? model.clearFilter() : model.find() }
                     .buttonStyle(IconPress()).background(model.filtering ? Color.picked : .clear, in: .rect(cornerRadius: 7)).help("Search and filter this list  ⌘F")
                 Button("Add") { model.overlay = .add }.buttonStyle(Pill(kind: .primary)).help("Add a paper  A")
@@ -319,6 +320,7 @@ struct PaperMenu: View {
         Divider()
         Menu("Collections") { CollectionChoices(papers: papers) }
         Button("Tags…") { model.overlay = .tags(ids) }
+        if (2...6).contains(papers.count) { Button("Merge…") { model.overlay = .merge(ids) } }
         Menu("Mark as") { ForEach(Stage.allCases, id: \.self) { stage in Button(stage.name) { model.setStage(stage, ids) } } }
         if papers.count == 1, let file = papers.first?.files.first, let url = model.files.url(file.name) {
             Divider()

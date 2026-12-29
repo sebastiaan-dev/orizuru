@@ -110,6 +110,8 @@ public struct Paper: Identifiable, Hashable, Sendable {
     public var tags: [String] = []
     public var collections: Set<String> = []
     public var files: [File] = []
+    /// Papers that look the same but aren't.
+    public var apart: Set<String> = []
     public var stage = Stage.unread
     /// The page you were on, counted from zero, and how many there are.
     public var page = 0, pages = 0
@@ -118,6 +120,8 @@ public struct Paper: Identifiable, Hashable, Sendable {
     public subscript<T>(dynamicMember path: KeyPath<Details, T>) -> T { details[keyPath: path] }
 
     public var pdf: File? { files.first(where: \.isPDF) }
+    /// Its id at arXiv, which some know as a DOI.
+    public var preprint: String? { details.arxiv.isEmpty ? Reference.arxiv(in: details.doi.lowercased().replacing("10.48550/arxiv.", with: "arxiv:")) : details.arxiv }
     public var progress: Double { stage == .read ? 1 : stage == .unread || pages < 2 ? 0 : Double(page) / Double(pages - 1) }
 
     init(_ r: Rec) {
@@ -129,6 +133,7 @@ public struct Paper: Identifiable, Hashable, Sendable {
         tags = f["tags"]?.texts ?? []
         // Each membership is a field of its own, so adding a paper to two collections on two devices keeps both.
         collections = Set(f.lazy.filter { $0.key.hasPrefix(Self.membership) && $0.value == .bool(true) }.map { String($0.key.dropFirst(Self.membership.count)) })
+        apart = Set(f.lazy.filter { $0.key.hasPrefix(Self.apart) && $0.value == .bool(true) }.map { String($0.key.dropFirst(Self.apart.count)) })
         if case .array(let list) = f["files"] {
             files = list.compactMap { if case .object(let file) = $0, let name = file["name"]?.text { File(name: name, title: file["title"]?.text ?? "") } else { nil } }
         }
@@ -140,6 +145,8 @@ public struct Paper: Identifiable, Hashable, Sendable {
     }
 
     private static let membership = "in:"
+    private static let apart = "not:"
+    static func apart(_ paper: String) -> String { apart + paper }
     public static func membership(_ collection: String) -> String { membership + collection }
     public static func tidy(tags: [String]) -> Json { .array(Set(tags.map(\.trimmed).filter { !$0.isEmpty }).sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map(Json.string)) }
 }
