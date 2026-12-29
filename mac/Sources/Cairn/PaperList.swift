@@ -317,6 +317,7 @@ struct PaperMenu: View {
         Button("Copy Reference") { model.copyReferences(ids) }
         Button("Copy BibTeX") { model.copyBibTeX(ids) }
         if papers.count == 1, let paper = papers.first, !model.library.highlights(of: paper.id).isEmpty { Button("Copy Highlights") { model.copyHighlights(paper) } }
+        if papers.contains(where: { $0.pdf != nil }) { Button(papers.count == 1 ? "Export PDF with Highlights…" : "Export PDFs with Highlights…") { model.exportPDFs(ids) } }
         Divider()
         Menu("Collections") { CollectionChoices(papers: papers) }
         Button("Tags…") { model.overlay = .tags(ids) }

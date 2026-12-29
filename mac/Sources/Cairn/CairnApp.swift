@@ -70,6 +70,7 @@ struct CairnCommands: Commands {
             Button("Cite…") { if let paper { model.overlay = .cite([paper.id]) } }.keyboardShortcut("c", modifiers: [.command, .option]).disabled(paper == nil)
             Button("Copy Reference") { if let paper { model.copyReferences([paper.id]) } }.keyboardShortcut("c", modifiers: [.command, .shift]).disabled(paper == nil)
             Button("Copy BibTeX") { if let paper { model.copyBibTeX([paper.id]) } }.disabled(paper == nil)
+            Button("Export PDF with Highlights…") { if let paper { model.exportPDFs([paper.id]) } }.keyboardShortcut("e", modifiers: [.command, .shift]).disabled(paper?.pdf == nil)
             Divider()
             Button("Go to Reading") { model.place = .home }.keyboardShortcut("0")
             Button("Go to All Papers") { model.place = .all }.keyboardShortcut("1")

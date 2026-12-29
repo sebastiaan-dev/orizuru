@@ -152,9 +152,7 @@ final class Reader {
             guard let page = document.page(at: mark.page), let whole = mark.rects.first.map({ mark.rects.reduce($0) { $0.union($1) } }) else { continue }
             let note = PDFAnnotation(bounds: whole, forType: .highlight, withProperties: nil)
             note.color = NSColor(mark.ink.color).withAlphaComponent(0.5)
-            note.quadrilateralPoints = mark.rects.flatMap { r in
-                [CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY)].map { NSValue(point: CGPoint(x: $0.x - whole.minX, y: $0.y - whole.minY)) }
-            }
+            note.quadrilateralPoints = mark.corners(in: whole)
             page.addAnnotation(note)
             drawn[id] = (mark, [note])
         }

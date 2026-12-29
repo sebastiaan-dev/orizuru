@@ -81,3 +81,30 @@ extension Finding {
         #expect(await Lookup().paper(cited: "J. Doe. 2020. A paper that nobody ever wrote about nothing in particular. In NOWHERE.") == nil)
     }
 }
+
+@Test func copiesHaveTheHighlights() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let (file, copy) = (folder.appending(path: "a.pdf"), folder.appending(path: "b.pdf"))
+    #expect(pdf([[(60, 700, "The first page")], [(60, 700, "The second page has something good on it"), (60, 680, "and goes on here")]]).write(to: file))
+    let before = try Data(contentsOf: file)
+    func mark(_ page: Int, _ comment: String) -> Highlight {
+        Highlight(Rec(kind: .highlight, id: "h\(page)", fields: Highlight.fields(paper: "p", file: "f", page: page, rects: [CGRect(x: 60, y: 698, width: 150, height: 10), CGRect(x: 60, y: 678, width: 60, height: 10)], start: 0, ink: .blue, text: "", comment: comment, created: 1_700_000_000_000)))
+    }
+    #expect(try Annotated.append([mark(1, "Très bien (naïve) \\ 数据库"), mark(1, "")], to: file, at: copy), "without writing it all again")
+    // The original is still in there, and is untouched itself.
+    #expect(try Data(contentsOf: copy).prefix(before.count) == before && Data(contentsOf: file) == before)
+    let page = try #require(PDFDocument(url: copy)?.page(at: 1)), notes = page.annotations.filter { $0.type == "Highlight" }
+    #expect(page.string == PDFDocument(url: file)?.page(at: 1)?.string)
+    #expect(notes.count == 2 && notes.first?.contents == "Très bien (naïve) \\ 数据库" && notes.first?.quadrilateralPoints?.count == 8)
+    #expect(notes.first?.bounds.insetBy(dx: -1, dy: -1).contains(CGRect(x: 60, y: 678, width: 150, height: 30)) == true)
+    // Marked again, and written over the first copy.
+    try Annotated.write(copy, with: [mark(0, "One more")], to: copy)
+    #expect(PDFDocument(url: copy).map { d in (0..<2).map { d.page(at: $0)!.annotations.count { $0.type == "Highlight" } } } == [1, 2])
+    #expect(throws: (any Error).self) { try Data("Not a PDF".utf8).write(to: file); try Annotated.write(file, with: [mark(0, "")], to: folder.appending(path: "c.pdf")) }
+
+    var d = Details()
+    (d.title, d.authors, d.date) = ("MonetDB/X100: Hyper-Pipelining?", [Author("Boncz, Peter"), Author("Zukowski, Marcin")], "2005")
+    #expect(Annotated.name(for: d) == "Boncz and Zukowski 2005 - MonetDB X100 Hyper-Pipelining.pdf" && Annotated.name(for: Details()) == "Paper.pdf")
+}

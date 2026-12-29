@@ -96,4 +96,38 @@ private let finds = ProcessInfo.processInfo.environment["CAIRN_FIND"].flatMap(In
         }
         print("references: complete \(complete), partly \(partly), none \(none), entries \(entries), took \(clock.now - start)")
     }
+
+    /// A copy with highlights has to keep everything else: links, contents, words and looks.
+    @Test func copiesKeepEverything() async throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let pdfs = (FileManager.default.enumerator(at: real!.appending(path: "storage"), includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "pdf" }.sorted { $0.path < $1.path }
+        func links(_ d: PDFDocument) -> Int { (0..<d.pageCount).reduce(0) { $0 + d.page(at: $1)!.annotations.count { $0.type == "Link" && ($0.destination?.page != nil || $0.url != nil || ($0.action as? PDFActionGoTo)?.destination.page != nil) } } }
+        func outline(_ o: PDFOutline?) -> Int { guard let o else { return 0 }; return (0..<o.numberOfChildren).reduce(o.numberOfChildren) { $0 + outline(o.child(at: $1)) } }
+        func size(_ url: URL) -> Int { (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0 }
+        var (good, before, after) = (0, 0, 0)
+        for url in pdfs {
+            let copy = root.appending(path: "copy.pdf"), name = url.lastPathComponent.prefix(50)
+            guard let old = PDFDocument(url: url), let words = old.page(at: 0)?.selection(for: NSRange(location: 10, length: 40)) else { print("SKIP \(name)"); continue }
+            let rects = words.selectionsByLine().map { $0.bounds(for: old.page(at: 0)!) }
+            let mark = Highlight(Rec(kind: .highlight, id: "h", fields: Highlight.fields(paper: "p", file: "f", page: 0, rects: rects, start: 0, ink: .green, text: "x", comment: "Nice – très bien")))
+            try? FileManager.default.removeItem(at: copy)
+            do { if try !Annotated.append([mark], to: url, at: copy) { print("WRONG \(name)"); continue } } catch { print("REWRITTEN \(name) \(error)"); try Annotated.write(url, with: [mark], to: copy) }
+            let new = try #require(PDFDocument(url: copy))
+            let note = new.page(at: 0)?.annotations.first { $0.type == "Highlight" && $0.contents == "Nice – très bien" }
+            let same = (links(old), links(new), outline(old.outlineRoot), outline(new.outlineRoot))
+            let last = old.pageCount - 1
+            var problems: [String] = []
+            if same.0 != same.1 { problems.append("links \(same.0) -> \(same.1)") }
+            if same.2 != same.3 { problems.append("contents \(same.2) -> \(same.3)") }
+            if old.page(at: last)?.string != new.page(at: last)?.string { problems.append("words differ") }
+            if note == nil || note?.quadrilateralPoints?.count != rects.count * 4 { problems.append("no highlight") }
+            let scale = CGSize(width: 300, height: 400)
+            if last > 0, old.page(at: last)?.thumbnail(of: scale, for: .cropBox).tiffRepresentation != new.page(at: last)?.thumbnail(of: scale, for: .cropBox).tiffRepresentation { problems.append("looks differ") }
+            (before, after) = (before + size(url), after + size(copy))
+            if size(copy) > size(url) * 2 { problems.append("size \(size(url) / 1024) -> \(size(copy) / 1024) KB") }
+            if problems.isEmpty { good += 1 } else { print("DIFFERS \(problems.joined(separator: ", "))  \(name)") }
+        }
+        print("copies: good \(good) of \(pdfs.count), \(before / 1_048_576) MB became \(after / 1_048_576) MB")
+    }
 }

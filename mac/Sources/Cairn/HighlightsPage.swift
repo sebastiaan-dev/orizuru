@@ -105,6 +105,7 @@ struct HighlightsPage: View {
                                 HStack(spacing: 8) {
                                     Button { model.place = .paper(group.paper.id) } label: { Hover { Text(group.paper.title).font(.brand(17, .semibold)).foregroundStyle($0 ? Color.accent : .ink).multilineTextAlignment(.leading) } }.buttonStyle(.plain)
                                     Spacer()
+                                    Button("Export PDF", systemImage: "square.and.arrow.up") { model.exportPDFs([group.paper.id]) }.buttonStyle(IconPress(size: 24)).help("Export the PDF with these highlights in it")
                                     Button("Copy Highlights", systemImage: "doc.on.doc") { model.copyHighlights(group.paper) }.buttonStyle(IconPress(size: 24)).help("Copy as Markdown")
                                 }
                                 .padding(.horizontal, 12)

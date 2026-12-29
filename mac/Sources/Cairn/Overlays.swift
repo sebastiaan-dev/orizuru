@@ -483,6 +483,7 @@ private struct Palette: View {
             all.append(Item("cite", "quote.opening", "Cite this paper", keys: "⌥⌘C") { model.overlay = .cite([paper.id]) })
             all.append(Item("edit", "pencil", "Edit details", keys: "E") { model.overlay = .details(paper.id) })
             all.append(Item("tags", "tag", "Tag this paper") { model.overlay = .tags([paper.id]) })
+            if paper.pdf != nil { all.append(Item("export", "square.and.arrow.up", "Export PDF with highlights", keys: "⇧⌘E") { model.exportPDFs([paper.id]) }) }
         }
         if let paper = model.latest { all.append(Item("resume", "book", "Keep reading", paper.title, keys: model.place == .home ? "R" : "") { model.read(paper) }) }
         all.append(Item("new", "plus", "Add a paper", keys: "A") { model.overlay = .add })
