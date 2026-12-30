@@ -2,25 +2,25 @@
 import PackageDescription
 
 let package = Package(
-    name: "Cairn",
+    name: "Orizuru",
     platforms: [.macOS(.v26)],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-markdown", from: "0.6.0"),
         .package(url: "https://github.com/mgriebling/SwiftMath", from: "1.8.1"),
     ],
     targets: [
-        .target(name: "CairnCore"),
+        .target(name: "OrizuruCore"),
         .executableTarget(
-            name: "Cairn",
+            name: "Orizuru",
             dependencies: [
-                "CairnCore",
+                "OrizuruCore",
                 .product(name: "Markdown", package: "swift-markdown"),
                 .product(name: "SwiftMath", package: "SwiftMath"),
             ]
         ),
-        .executableTarget(name: "CairnBridge", dependencies: ["CairnCore"]),
+        .executableTarget(name: "OrizuruBridge", dependencies: ["OrizuruCore"]),
         .target(name: "TestPapers", path: "Tests/TestPapers"),
-        .testTarget(name: "CairnCoreTests", dependencies: ["CairnCore", "TestPapers"]),
-        .testTarget(name: "CairnUITests", dependencies: ["CairnCore", "TestPapers"]),
+        .testTarget(name: "OrizuruCoreTests", dependencies: ["OrizuruCore", "TestPapers"]),
+        .testTarget(name: "OrizuruUITests", dependencies: ["OrizuruCore", "TestPapers"]),
     ]
 )

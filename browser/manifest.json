@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Cairn",
+  "name": "Orizuru",
   "version": "0.1.0",
-  "description": "Saves the paper you're looking at to Cairn, with its PDF.",
+  "description": "Saves the paper you're looking at to Orizuru, with its PDF.",
   "action": {
-    "default_title": "Save to Cairn",
+    "default_title": "Save to Orizuru",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/16.png",
@@ -39,7 +39,7 @@
   "minimum_chrome_version": "140",
   "browser_specific_settings": {
     "gecko": {
-      "id": "button@app.cairn.mac",
+      "id": "button@app.orizuru.mac",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": [

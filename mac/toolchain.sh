@@ -4,7 +4,7 @@ tools=/Library/Developer/CommandLineTools
 if [ "$(xcode-select -p)" = "$tools" ]; then
   SDKROOT=$(ls -d "$tools"/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)
   if [ -z "$SDKROOT" ]; then
-    echo "Cairn needs the macOS 26 SDK. Update the Command Line Tools or install Xcode." >&2
+    echo "Orizuru needs the macOS 26 SDK. Update the Command Line Tools or install Xcode." >&2
     exit 1
   fi
   export SDKROOT

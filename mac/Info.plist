@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleIdentifier</key><string>app.cairn.mac</string>
-  <key>CFBundleName</key><string>Cairn</string>
-  <key>CFBundleExecutable</key><string>Cairn</string>
-  <key>CFBundleIconFile</key><string>Cairn</string>
+  <key>CFBundleIdentifier</key><string>app.orizuru.mac</string>
+  <key>CFBundleName</key><string>Orizuru</string>
+  <key>CFBundleExecutable</key><string>Orizuru</string>
+  <key>CFBundleIconFile</key><string>Orizuru</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>CFBundleVersion</key><string>1</string>
@@ -22,7 +22,7 @@
     </dict>
     <dict>
       <key>CFBundleTypeName</key><string>References and styles</string>
-      <key>CFBundleTypeExtensions</key><array><string>cairn</string><string>bib</string><string>ris</string><string>csl</string></array>
+      <key>CFBundleTypeExtensions</key><array><string>orizuru</string><string>cairn</string><string>bib</string><string>ris</string><string>csl</string></array>
       <key>CFBundleTypeRole</key><string>Viewer</string>
       <key>LSHandlerRank</key><string>Alternate</string>
     </dict>

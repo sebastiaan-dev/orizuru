@@ -1,129 +1,89 @@
-"""Paints Cairn's morning: Tarn's clouds at dawn, hills, and a stack of stones to find the way by.
-Run with: uv run --with numpy,scipy,pillow art.py Resources"""
+"""Paints the sky: paper cranes, and people with papers to read.
+
+The pictures are made by Z-Image-Turbo (Apache 2.0), an open model that runs on the Mac itself, from nothing but these words.
+What follows is done by hand: more sky for wide windows, and the icon's shape. The first time it downloads about 11 GB.
+Run with: uv run --python 3.13 --with mflux,scipy art.py Resources [folder to keep the raw pictures in]"""
 import sys
+from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filter
 
-def noise(h, w, cell, seed):
-    r = np.random.default_rng(seed)
-    grid = r.random((int(h / cell) + 3, int(w / cell) + 3))
-    y, x = np.mgrid[0:h, 0:w] / cell
-    return map_coordinates(grid, [y, x], order=3, mode="reflect")
+STYLE = " Key visual from a high-end contemporary anime film, painted: confident thin ink contour lines, sharp graphic cel shadows with warm orange edges where light meets shade, loose dry brush strokes, torn wispy clouds painted in a few bold strokes, intense cobalt to ultramarine sky, hard sunlight, off-white and navy clothing with realistic folds, one small accent of vivid orange, slight film grain, extreme low camera angle, dynamic wind, vast empty sky, elegant editorial composition. No text, no letters, no logos, no signature."
+CALM = " The whole left half of the picture is smooth, plain, cloudless ultramarine sky; clouds only at the bottom right."
 
-def fbm(h, w, cell, seed, octaves=5, gain=0.5):
-    total, amp, norm = np.zeros((h, w)), 1.0, 0.0
-    for i in range(octaves):
-        total += amp * noise(h, w, cell / 2**i, seed + i)
-        norm += amp
-        amp *= gain
-    return total / norm
+# Name: width, height, seed, words, and how much of the right side goes so that the words in the app have room.
+PICTURES = {
+    "welcome": (1536, 960, 6, "Wide view with an immense empty sky. In the right third of the picture a large elegant paper crane folded from white printed pages soars to the upper right, a few loose pages trailing it, and far below it at the bottom right a tiny adult researcher with a backpack and a long orange scarf stands on a dark grassy ridge, looking up. The left two thirds are plain deep blue sky, with torn white clouds only along the bottom." + STYLE, 0),
+    "reading": (2048, 592, 83, "On the far right, seen from below, an adult woman researcher with short dark windblown hair, a loose off-white jacket and wide navy trousers sits on the edge of a high rock with one knee up, absorbed in reading a stack of printed pages, while small white paper cranes and loose pages whirl around her in the wind. The left half is only deep blue sky." + STYLE + CALM, 160),
+    "waiting": (2048, 592, 32, "Panorama with an immense empty sky. In the right third of the picture several large elegant paper cranes folded from white printed pages glide in formation towards the left, one big in front and three smaller behind it, and at the bottom right an adult woman researcher with short dark windblown hair, a loose off-white jacket and a small orange bag stands on a dark grassy ridge, seen from behind, waving at them. The left half is smooth, plain, cloudless ultramarine sky; torn white clouds only at the bottom right." + STYLE, 240),
+    "done": (2048, 592, 12, "Right of the centre, seen from far below and from behind, an adult researcher in a loose off-white shirt and wide navy trousers stands on the crest of a dark rock small in the picture with plenty of sky above, the right arm stretched out to the right at shoulder height, and a loose flock of small white paper cranes flies away from the open hand to the right across the middle of the sky, well below the top edge." + STYLE + CALM, 0),
+    "icon": (1024, 1024, 6, "A single white origami paper crane in flight seen from below, large and centred, filling most of the picture, clean sharp folds with blue-grey shadow planes and one wing tip in vivid orange, against a deep ultramarine blue sky with one small torn white brush-stroke cloud at the bottom. Contemporary anime key visual style, painted with bold dry brush strokes, sharp graphic cel shadows, thin ink lines, hard sunlight. Very simple, one large centred subject, readable at small size. No text, no letters, no logo, no border, no frame.", 0),
+}
 
-def hexc(s): return np.array([int(s[i:i+2], 16) for i in (0, 2, 4)], float)
+def paint(folder):
+    missing = [name for name in PICTURES if not (folder / f"{name}.png").exists()]
+    if not missing: return
+    from mflux.models.common.config import ModelConfig
+    from mflux.models.z_image import ZImage
+    model = ZImage(model_config=ModelConfig.z_image_turbo(), model_path="mflux-community/z-image-turbo-mflux-q8")
+    for name in missing:
+        width, height, seed, words, _ = PICTURES[name]
+        model.generate_image(seed=seed, prompt=words, num_inference_steps=9, width=width, height=height).save(path=str(folder / f"{name}.png"))
 
-def blend(img, colour, mask): return img * (1 - mask[..., None]) + colour * mask[..., None]
+def untie(image, box=(1575, 524, 1785, 592)):
+    """Takes away the orange rope that was painted over the rock beside the reader, and lets the rock go on underneath."""
+    left, top, right, bottom = box
+    out = np.asarray(image, float).copy()
+    part = out[top:bottom, left:right]
+    red, green, blue = part[..., 0], part[..., 1], part[..., 2]
+    rope = binary_dilation((red - blue > 16) & (red > green * 1.12), iterations=4)
+    nearest = distance_transform_edt(rope, return_distances=False, return_indices=True)
+    filled = part[tuple(nearest)]
+    soft = gaussian_filter(filled, (1.6, 1.6, 0))
+    part[rope] = soft[rope]
+    return Image.fromarray(out.astype("uint8"))
 
-def toned(shade, steps):
-    colour = np.zeros((*shade.shape, 3))
-    for limit, tint in steps: colour[shade > limit] = hexc(tint)
-    return colour
+def widen(image, crop, width=4096):
+    """Goes on with the sky to the left, with the same grain, so a wide window doesn't cut off heads to fill itself."""
+    core = np.asarray(image, float)[:, :image.width - crop]
+    height, extra, seam = core.shape[0], width - core.shape[1], 220
+    # Only from above to below does the sky change. Wisps of cloud at the edge fade out.
+    fade = gaussian_filter(np.median(core[:, :60], axis=1), (24, 0), mode="nearest")
+    calm = core[:, :300]
+    grain = calm - gaussian_filter(calm, (6, 6, 0), mode="nearest")
+    # The lower part may have clouds in it.
+    grain = np.concatenate([grain[:height // 2], grain[:height - height // 2][::-1]])
+    tiles = [grain[:, ::-1] if i % 2 else grain for i in range((extra + seam) // 300 + 1)]
+    sky = fade[:, None] + np.concatenate(tiles, axis=1)[:, :extra + seam]
+    out = np.concatenate([sky[:, :extra], core], axis=1)
+    mix = np.linspace(0, 1, seam)[None, :, None]
+    mix = mix * mix * (3 - 2 * mix)
+    out[:, extra:extra + seam] = sky[:, extra:] * (1 - mix) + core[:, :seam] * mix
+    return Image.fromarray(np.clip(out, 0, 255).astype("uint8"))
 
-def cloud(img, blobs, seed, s, far):
-    """A union of soft puffs, pushed around by noise so the edges look brushed rather than round."""
-    h, w = img.shape[:2]
-    y, x = np.mgrid[0:h, 0:w].astype(float)
-    wx = (fbm(h, w, 150 * s, seed) - .5) * 190 * s + (fbm(h, w, 34 * s, seed + 9) - .5) * 46 * s
-    wy = (fbm(h, w, 130 * s, seed + 20) - .5) * 120 * s + (fbm(h, w, 30 * s, seed + 31) - .5) * 34 * s
-    body, light = np.full((h, w), -9.0), np.zeros((h, w))
-    for cx, cy, rx, ry in blobs:
-        dx, dy = (x + wx - cx * w) / (rx * h), (y + wy - cy * h) / (ry * h)
-        d = 1 - np.sqrt(dx * dx + dy * dy)
-        light = np.where(d > body, dx * .6 - dy * .85, light)
-        body = np.maximum(body, d)
-    shade = light + (fbm(h, w, 70 * s, seed + 5, 4) - .5) * 1.5
-    colour = toned(shade, [(-9, "7FA9A8"), (-.42, "B4C4BA"), (-.02, "E6D3BC"), (.3, "F8E6CF"), (.78, "FFF6E6")])
-    colour[(np.abs(gaussian_filter(shade, 5 * s) - .3) < .012) & (body > .1)] = hexc("EE9F78")
-    if far: colour = colour * .5 + img * .5
-    return blend(img, colour, gaussian_filter((body > 0).astype(float), .8 * s))
-
-def hill(img, base, height, cell, seed, s, tints):
-    """A ridge with light catching its right-hand slopes."""
-    h, w = img.shape[:2]
-    ridge = base + (fbm(4, w, cell * s, seed, 6, .45)[1] - .5) * height
-    y, x = np.mgrid[0:h, 0:w].astype(float)
-    depth = y / h - ridge[None, :]
-    slope = gaussian_filter(np.gradient(ridge), 9 * s) * w * 1.3
-    shade = slope[None, :] * np.exp(-depth * 5) + (fbm(h, w, 90 * s, seed + 7) - .5) * 1.7 - depth * 1.2
-    return blend(img, toned(shade, list(zip((-9, -.3, .12, .42), tints))), gaussian_filter((depth > 0).astype(float), .7 * s))
-
-def stones(img, stack, seed, s):
-    """Flat stones, each a rounded slab with a lit top right and a dark underside."""
-    h, w = img.shape[:2]
-    y, x = np.mgrid[0:h, 0:w].astype(float)
-    for i, (cx, cy, rx, ry, tilt, tints) in enumerate(stack):
-        wob = (fbm(h, w, 60 * s * max(rx, .05) * 12, seed + i * 13, 3) - .5)
-        c, sn = np.cos(tilt), np.sin(tilt)
-        px, py = x - cx * w, y - cy * h
-        u, v = (px * c + py * sn) / (rx * h), (-px * sn + py * c) / (ry * h)
-        d = 1 - (np.abs(u) ** 2.5 + np.abs(v) ** 2.3) ** (1 / 2.4) + wob * .16
-        shade = u * .45 - v * .75 + (fbm(h, w, 38 * s, seed + i * 7 + 3, 4) - .5) * 1.0
-        colour = toned(shade, list(zip((-9, -.42, .05, .5), tints)))
-        edge = gaussian_filter((d > 0).astype(float), .7 * s)
-        rim = gaussian_filter((d > -.012 / max(ry, .02) * .06).astype(float), .7 * s)
-        img = blend(img, hexc("173B40"), rim)
-        img = blend(img, colour, edge)
-    return img
-
-SLATE = ("2C5054", "4C7472", "8FAAA0", "DCD8C2")
-SAND = ("7B5B4E", "B07F62", "E0AE82", "FBDDB4")
-MOSS = ("28524A", "447A63", "83A67C", "D3D5A4")
-CORAL = ("8E3F30", "C65A3D", "EC8259", "FFC49A")
-CREAM = ("8C8A7C", "BDB7A2", "E6DCC2", "FFF7E4")
-
-def cairn(cx, ground, size, aspect):
-    """Stones from the ground up: how wide, how tall, how far off centre, and how tilted."""
-    y, out = ground, []
-    for rx, ry, dx, tilt, tints in [(.30, .078, 0, .02, SLATE), (.235, .066, .016, -.05, SAND), (.18, .055, -.014, .06, MOSS), (.135, .05, .012, -.07, CREAM), (.088, .04, -.004, .1, SLATE), (.052, .036, .006, -.08, CORAL)]:
-        y -= ry * size
-        out.append((cx + dx * size / aspect, y, rx * size, ry * size, tilt, tints))
-        y -= ry * size * .8
-    return out
-
-def paint(w, h, out, clouds, hills, stack, stops=(0, .42, .78, 1)):
-    s = h / 900
-    y = np.linspace(0, 1, h)[:, None]
-    tints = [hexc(c) for c in ("11474F", "2B7F80", "E9B48A", "F9D9AC")]
-    img = np.repeat(np.stack([np.interp(y, stops, [t[i] for t in tints]) for i in range(3)], -1), w, axis=1)
-    for i, (blobs, far) in enumerate(clouds): img = cloud(img, blobs, 40 + i * 50, s, far)
-    for base, height, cell, seed, tints in hills: img = hill(img, base, height, cell, seed, s, tints)
-    img = stones(img, stack, 300, s)
-    img += np.random.default_rng(7).normal(0, 3, (h, w))[..., None]
-    Image.fromarray(np.clip(img, 0, 255).astype("uint8")).save(out, quality=93)
-
-FAR = ("4F9290", "5FA19A", "82B3A5", "B5C7AE")
-MID = ("1F6163", "2C7270", "478A7E", "86AE8C")
-NEAR = ("0F3A40", "164A4C", "235E58", "4B8268")
-
-def icon(path):
-    n, inset, radius, face = 2048, 200, 372, 1648
-    paint(face, face, path, [([(.08, .60, .30, .09), (.30, .63, .26, .07)], False), ([(.94, .50, .26, .08), (1.04, .55, .3, .12)], False)],
-          [(.74, .10, 420, 21, FAR), (.86, .10, 300, 5, NEAR)], cairn(.5, .875, 1.22, 1))
-    mask = Image.new("L", (n * 2, n * 2))
-    ImageDraw.Draw(mask).rounded_rectangle([inset * 2, inset * 2, (n - inset) * 2, (n - inset) * 2], radius * 2, fill=255)
-    mask = mask.resize((n, n), Image.LANCZOS)
-    shadow = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+def icon(image):
+    """The rounded tile and soft shadow of other Mac apps."""
+    size, inset, radius = 2048, 200, 372
+    face = image.resize((size - 2 * inset,) * 2, Image.LANCZOS)
+    mask = Image.new("L", (size * 2,) * 2)
+    ImageDraw.Draw(mask).rounded_rectangle([inset * 2] * 2 + [(size - inset) * 2] * 2, radius * 2, fill=255)
+    mask = mask.resize((size,) * 2, Image.LANCZOS)
+    shadow = Image.new("RGBA", (size,) * 2)
     shadow.putalpha(mask.filter(ImageFilter.GaussianBlur(26)).point(lambda v: int(v * .3)))
-    tile = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    tile, front = Image.new("RGBA", (size,) * 2), Image.new("RGBA", (size,) * 2)
     tile.paste(shadow, (0, 22), shadow)
-    front = Image.new("RGBA", (n, n)); front.paste(Image.open(path), (inset, inset))
+    front.paste(face, (inset, inset))
     tile.paste(front, (0, 0), mask)
-    tile.resize((1024, 1024), Image.LANCZOS).save(path)
+    return tile.resize((1024, 1024), Image.LANCZOS)
 
 if __name__ == "__main__":
-    out = sys.argv[1]
-    clouds = [([(.36, .70, .22, .06), (.48, .67, .28, .07), (.60, .71, .2, .05)], True), ([(.93, .46, .30, .13), (1.02, .42, .34, .2)], False), ([(.0, .80, .34, .16), (.12, .84, .30, .12)], False), ([(.70, .16, .2, .03), (.78, .19, .24, .035)], True)]
-    hills = [(.80, .16, 620, 21, FAR), (.88, .14, 460, 33, MID), (.955, .10, 380, 5, NEAR)]
-    # Words go on the left of this one, so the sky stays dark and empty there.
-    paint(2400, 900, f"{out}/sky.jpg", [([(.50, .76, .2, .05), (.58, .73, .26, .06), (.66, .77, .2, .05)], True), clouds[1], clouds[3]], hills, cairn(.80, .95, .98, 2400 / 900), (0, .64, .84, 1))
-    paint(2560, 1600, f"{out}/sky-full.jpg", clouds, hills, cairn(.76, .95, .80, 1.6))
-    icon(f"{out}/icon.png")
+    out = Path(sys.argv[1])
+    raw = Path(sys.argv[2] if len(sys.argv) > 2 else "build/art")
+    raw.mkdir(parents=True, exist_ok=True)
+    paint(raw)
+    for name, (_, _, _, _, crop) in PICTURES.items():
+        image = Image.open(raw / f"{name}.png").convert("RGB")
+        if name == "icon": icon(image).save(out / "icon.png")
+        elif name == "welcome": image.resize((2560, 1600), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.6, 60, 2)).save(out / "welcome.jpg", quality=90)
+        else: widen(untie(image) if name == "reading" else image, crop).save(out / f"{name}.jpg", quality=90)

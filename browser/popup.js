@@ -2,14 +2,14 @@ const $ = id => document.getElementById(id)
 const background = chrome.runtime.connect()
 const ask = (want, rest) => background.postMessage({ want, ...rest })
 
-const outcomes = { added: 'Added to Cairn', known: 'Already in Cairn' }
+const outcomes = { added: 'Added to Orizuru', known: 'Already in Orizuru' }
 
 function state({ step, outcome, paper }) {
   switch (step) {
     case 'reading': return ['busy', 'Reading the page']
     case 'adding': return ['busy', 'Finding out which paper this is']
     case 'unsure': return ['none', 'No paper found on this page']
-    case 'unknown': return ['bad', "Cairn isn't connected to this browser yet"]
+    case 'unknown': return ['bad', "Orizuru isn't connected to this browser yet"]
     case 'problem': return paper ? ['good', outcomes[outcome]] : ['bad', "This couldn't be saved"]
     default: return ['good', outcomes[outcome] ?? 'Saved']
   }
@@ -26,7 +26,7 @@ function pdf({ step, paper, closed }) {
 
 const helps = {
   unsure: () => 'On a list or a search page, open one of the papers first.',
-  unknown: () => 'In Cairn, open Settings, choose Browser and set this one up.',
+  unknown: () => 'In Orizuru, open Settings, choose Browser and set this one up.',
   problem: view => view.problem,
 }
 

@@ -1,4 +1,4 @@
-// Presses the button in a real browser, and checks that the paper and its PDF end up in Cairn.
+// Presses the button in a real browser, and checks that the paper and its PDF end up in Orizuru.
 // First `mac/build.sh test`, then `node browser/test.mjs chrome` or `firefox`. Nothing of yours is used or changed.
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -7,13 +7,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-const app = join(import.meta.dirname, '../mac/build/CairnTest.app')
+const app = join(import.meta.dirname, '../mac/build/OrizuruTest.app')
 const button = join(app, 'Contents/Resources/Browser')
-const host = 'app.cairn.mac', extension = 'button@app.cairn.mac'
+const host = 'app.orizuru.mac', extension = 'button@app.orizuru.mac'
 const { key } = JSON.parse(readFileSync(join(import.meta.dirname, 'manifest.json')))
 const chromeId = [...new Uint8Array(await crypto.subtle.digest('SHA-256', Buffer.from(key, 'base64')))].slice(0, 16).flatMap(b => [b >> 4, b & 15]).map(n => String.fromCharCode(97 + n)).join('')
 
-const folder = mkdtempSync('/tmp/cairn-button-')
+const folder = mkdtempSync('/tmp/orizuru-button-')
 const data = join(folder, 'data')
 const sleep = ms => new Promise(done => setTimeout(done, ms))
 
@@ -44,8 +44,8 @@ const site = createServer((ask, answer) => {
 await new Promise(done => site.once('listening', done))
 const address = `http://127.0.0.1:${site.address().port}`
 
-const note = more => JSON.stringify({ name: host, description: 'Saves papers to Cairn', path: join(app, 'Contents/MacOS/cairn-bridge'), type: 'stdio', ...more })
-const env = { ...process.env, CAIRN_DATA: data }
+const note = more => JSON.stringify({ name: host, description: 'Saves papers to Orizuru', path: join(app, 'Contents/MacOS/orizuru-bridge'), type: 'stdio', ...more })
+const env = { ...process.env, ORIZURU_DATA: data }
 
 // MARK: Browsers
 
@@ -66,8 +66,8 @@ async function chrome() {
   })
   const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => { waiting.set(++count, { resolve, reject }); browser.stdio[3].write(JSON.stringify({ id: count, method, params, sessionId }) + '\0') })
   const targets = async filter => (await send('Target.getTargets', { filter: [filter] })).targetInfos
-  const { id } = await send('Extensions.loadUnpacked', { path: join(button, 'Cairn Button') })
-  if (id !== chromeId) throw new Error(`Chrome calls the button ${id}, and Cairn expects ${chromeId}`)
+  const { id } = await send('Extensions.loadUnpacked', { path: join(button, 'Orizuru Button') })
+  if (id !== chromeId) throw new Error(`Chrome calls the button ${id}, and Orizuru expects ${chromeId}`)
   let page
   return {
     async open(url) {
@@ -91,7 +91,7 @@ async function chrome() {
 /// Over Marionette, which may press buttons outside of the page too.
 async function firefox() {
   const hosts = join(homedir(), 'Library/Application Support/Mozilla/NativeMessagingHosts'), file = join(hosts, `${host}.json`)
-  if (existsSync(file)) throw new Error('Firefox is already connected to your own Cairn, so this test leaves it alone.')
+  if (existsSync(file)) throw new Error('Firefox is already connected to your own Orizuru, so this test leaves it alone.')
   mkdirSync(hosts, { recursive: true })
   writeFileSync(file, note({ allowed_extensions: [extension] }))
   const profile = join(folder, 'profile'), port = 20000 + Math.floor(Math.random() * 20000)
@@ -124,7 +124,7 @@ async function firefox() {
   await sleep(500)
   await send('WebDriver:NewSession', { capabilities: { alwaysMatch: {} } })
   await send('Marionette:SetContext', { value: 'chrome' })
-  await send('Addon:Install', { path: join(button, 'Cairn.xpi'), temporary: true })
+  await send('Addon:Install', { path: join(button, 'Orizuru.xpi'), temporary: true })
   return {
     async open(url) {
       await inside("for (const panel of window.document.querySelectorAll('panel')) panel.hidePopup?.()")
@@ -171,20 +171,20 @@ async function waitFor(wanted) {
 try {
   if (!existsSync(app)) throw new Error('First run mac/build.sh test')
   browser = await { chrome, firefox }[which]()
-  // Cairn isn't running yet, so this also tests that the button opens it.
-  await check('a paper, with a PDF for members', '/reader/paper', ['Added to Cairn', papers.reader, 'Rockwell, 2024', 'PDF saved'])
-  await check('a PDF that wants you to come from its page', '/visitor/paper', ['Added to Cairn', papers.visitor, 'PDF saved'])
-  await check('a paper that was saved before', '/reader/paper', ['Already in Cairn', papers.reader, 'PDF saved'])
-  await check('a PDF that is open itself', '/reader/file.pdf', ['Already in Cairn', papers.reader, 'PDF saved'])
-  await check('a page that is no paper, after asking', '/blog', ['Added to Cairn', 'My garden'], { after: ['No paper found on this page'], script: "document.getElementById('keep').click()" })
+  // Orizuru isn't running yet, so this also tests that the button opens it.
+  await check('a paper, with a PDF for members', '/reader/paper', ['Added to Orizuru', papers.reader, 'Rockwell, 2024', 'PDF saved'])
+  await check('a PDF that wants you to come from its page', '/visitor/paper', ['Added to Orizuru', papers.visitor, 'PDF saved'])
+  await check('a paper that was saved before', '/reader/paper', ['Already in Orizuru', papers.reader, 'PDF saved'])
+  await check('a PDF that is open itself', '/reader/file.pdf', ['Already in Orizuru', papers.reader, 'PDF saved'])
+  await check('a page that is no paper, after asking', '/blog', ['Added to Orizuru', 'My garden'], { after: ['No paper found on this page'], script: "document.getElementById('keep').click()" })
   const kept = readdirSync(join(data, 'files')).filter(name => name.endsWith('.pdf')).length
-  if (kept !== 2) { failed = true; console.log(`✘ Cairn has ${kept} PDFs instead of 2`) } else console.log('✔ both PDFs are in Cairn')
+  if (kept !== 2) { failed = true; console.log(`✘ Orizuru has ${kept} PDFs instead of 2`) } else console.log('✔ both PDFs are in Orizuru')
 } catch (error) {
   failed = true
   console.log(`✘ ${error.message}`)
 } finally {
   browser?.quit()
-  spawnSync('pkill', ['-f', `${app}/Contents/MacOS/Cairn`])
+  spawnSync('pkill', ['-f', `${app}/Contents/MacOS/Orizuru`])
   site.close()
   await sleep(500)
   rmSync(folder, { recursive: true, force: true, maxRetries: 5 })

@@ -33,7 +33,7 @@ jobs:
         run: |
           mac/build.sh
           # The remote control of the tests must never end up in the real one.
-          ! grep -q CAIRN_REMOTE mac/build/Cairn.app/Contents/MacOS/Cairn
+          ! grep -q ORIZURU_REMOTE mac/build/Orizuru.app/Contents/MacOS/Orizuru
 
   app:
     name: App and browser button

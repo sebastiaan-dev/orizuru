@@ -8,6 +8,6 @@ if [ "$1" = ui ]; then
   shift
   rm -rf build/ui
   ./build.sh test
-  CAIRN_UI="$PWD/build/CairnTest.app" exec swift test $TEST_FLAGS --filter "${1:-CairnUITests}"
+  ORIZURU_UI="$PWD/build/OrizuruTest.app" exec swift test $TEST_FLAGS --filter "${1:-OrizuruUITests}"
 fi
-exec swift test $TEST_FLAGS --skip CairnUITests "$@"
+exec swift test $TEST_FLAGS --skip OrizuruUITests "$@"

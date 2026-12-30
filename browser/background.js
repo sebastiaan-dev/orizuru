@@ -1,11 +1,11 @@
-// Hands the page over to Cairn, and gets the PDF where only a browser gets in. Which paper it is, and where its PDF
-// could be, is worked out by Cairn: this only looks at a page when the button is pressed.
-const app = 'app.cairn.mac'
+// Hands the page over to Orizuru, and gets the PDF where only a browser gets in. Which paper it is, and where its PDF
+// could be, is worked out by Orizuru: this only looks at a page when the button is pressed.
+const app = 'app.orizuru.mac'
 const partSize = 3 << 20
 const patience = 60_000
 
-/// The line to Cairn. The browser starts it, and Cairn too if it isn't open.
-class Cairn {
+/// The line to Orizuru. The browser starts it, and Orizuru too if it isn't open.
+class Orizuru {
   constructor() {
     this.waiting = new Map()
     this.count = 0
@@ -18,7 +18,7 @@ class Cairn {
     })
     this.port.onDisconnect.addListener(port => {
       const reason = (port.error ?? chrome.runtime.lastError)?.message ?? ''
-      this.fail(Object.assign(new Error('Cairn stopped answering. Try again.'), { unknown: /not found|no such native|forbidden/i.test(reason) }))
+      this.fail(Object.assign(new Error('Orizuru stopped answering. Try again.'), { unknown: /not found|no such native|forbidden/i.test(reason) }))
     })
   }
 
@@ -55,14 +55,14 @@ class Save {
     this.view = { step: 'reading' }
   }
 
-  get cairn() { return this.line && !this.line.closed ? this.line : (this.line = new Cairn()) }
+  get orizuru() { return this.line && !this.line.closed ? this.line : (this.line = new Orizuru()) }
 
   show(change) {
     Object.assign(this.view, change)
     for (const panel of this.panels) panel.postMessage(this.view)
   }
 
-  /// Runs one step at a time, and hangs up when nobody needs Cairn anymore.
+  /// Runs one step at a time, and hangs up when nobody needs Orizuru anymore.
   async run(work) {
     this.busy = true
     try { await work() } catch (error) { this.show(error.unknown ? { step: 'unknown' } : { step: 'problem', problem: error.message }) }
@@ -75,14 +75,14 @@ class Save {
   took({ outcome, paper, collections, closed }) { this.show({ outcome: outcome === 'done' ? this.view.outcome : outcome, paper, collections, closed }) }
 
   start = () => this.run(async () => {
-    if (!/^https?:/.test(this.tab.url)) throw new Error('Only web pages can be saved. Drop a PDF from this Mac into Cairn itself.')
+    if (!/^https?:/.test(this.tab.url)) throw new Error('Only web pages can be saved. Drop a PDF from this Mac into Orizuru itself.')
     const html = await read(this.tab.id)
     if (html) return this.keep(html)
     // Browsers show PDFs in a page of their own, which can't be read.
     const pdf = await fetchPDF(this.tab.url)
     if (!pdf) throw new Error("This page can't be read.")
     this.show({ step: 'adding' })
-    this.took(await this.cairn.sendPDF(pdf, { url: this.tab.url }))
+    this.took(await this.orizuru.sendPDF(pdf, { url: this.tab.url }))
     this.show({ step: 'done' })
   })
 
@@ -94,7 +94,7 @@ class Save {
 
   async keep(html, sure = false) {
     this.show({ step: 'adding' })
-    const answer = await this.cairn.ask('page', { url: this.tab.url, html, sure })
+    const answer = await this.orizuru.ask('page', { url: this.tab.url, html, sure })
     if (answer.outcome === 'unsure') return this.show({ step: 'unsure' })
     this.took(answer)
     if (!answer.paper.hasPDF && !answer.paper.isPage) await this.findPDF(answer)
@@ -106,18 +106,18 @@ class Save {
     for (const { url, sure } of copies) {
       const pdf = await fetchPDF(url, this.tab)
       if (!pdf) continue
-      const answer = await this.cairn.sendPDF(pdf, { url, sure, paper: paper.id })
+      const answer = await this.orizuru.sendPDF(pdf, { url, sure, paper: paper.id })
       if (answer.outcome !== 'other') return this.took({ ...answer, outcome: 'done' })
     }
     // Not from here. There may be a free copy somewhere else.
     this.show({ step: 'looking' })
-    this.took(await this.cairn.ask('look', { paper: paper.id }))
+    this.took(await this.orizuru.ask('look', { paper: paper.id }))
   }
 
   /// From the panel.
   async hear({ want, ...rest }) {
     if (want === 'keep') return this.keepPage()
-    try { this.took(await this.cairn.ask(want, { paper: this.view.paper.id, ...rest })) } catch (error) { this.show({ step: 'problem', problem: error.message }) }
+    try { this.took(await this.orizuru.ask(want, { paper: this.view.paper.id, ...rest })) } catch (error) { this.show({ step: 'problem', problem: error.message }) }
   }
 }
 
