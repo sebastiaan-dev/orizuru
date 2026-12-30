@@ -26,8 +26,9 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: mac/.build
-          key: core-${{ runner.os }}-${{ hashFiles('mac/Package.resolved') }}-${{ github.sha }}
-          restore-keys: core-${{ runner.os }}-${{ hashFiles('mac/Package.resolved') }}-
+          # What's in there only works in the folder it was made in, which is named after the repository.
+          key: core-${{ github.event.repository.name }}-${{ runner.os }}-${{ hashFiles('mac/Package.resolved') }}-${{ github.sha }}
+          restore-keys: core-${{ github.event.repository.name }}-${{ runner.os }}-${{ hashFiles('mac/Package.resolved') }}-
       - run: mac/test.sh
       - name: Build the app
         run: |
@@ -47,8 +48,8 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: mac/.build
-          key: app-${{ runner.os }}-${{ hashFiles('mac/Package.resolved') }}-${{ github.sha }}
-          restore-keys: app-${{ runner.os }}-${{ hashFiles('mac/Package.resolved') }}-
+          key: app-${{ github.event.repository.name }}-${{ runner.os }}-${{ hashFiles('mac/Package.resolved') }}-${{ github.sha }}
+          restore-keys: app-${{ github.event.repository.name }}-${{ runner.os }}-${{ hashFiles('mac/Package.resolved') }}-
       - name: The app
         run: mac/test.sh ui
       - name: The button in Chrome
