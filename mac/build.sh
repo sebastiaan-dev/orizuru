@@ -25,6 +25,7 @@ cp Resources/*.jpg "$app/Contents/Resources/"
 cp -R Resources/Fonts "$app/Contents/Resources/"
 cp -R Resources/Styles "$app/Contents/Resources/"
 cp Info.plist "$app/Contents/"
+cp ../LICENSE "$app/Contents/Resources/"
 [ -z "$flags" ] || plutil -replace CFBundleIdentifier -string app.cairn.test "$app/Contents/Info.plist"
 # The browser button: a folder for Chrome, and the same packed for Firefox and Zen.
 button="$app/Contents/Resources/Browser/Cairn Button"

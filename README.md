@@ -89,3 +89,9 @@ the [Citation Style Language](https://citationstyles.org) project (CC BY-SA 3.0)
 The papers in the pictures are [Bullion](https://arxiv.org/abs/2404.08901) by Liao et al. and
 [Mamba](https://arxiv.org/abs/2312.00752) by Gu and Dao, both CC BY 4.0.
 Paper details come from Crossref, DataCite, arXiv, Semantic Scholar and OpenAlex.
+
+## Licence
+
+Copyright © 2026 Sebastiaan Gerritsen. Free software under the [GNU Affero General Public License](LICENSE), version 3 or, if
+you prefer, any later version. You may use, change and share it, as long as what you share stays under the same licence, with
+its source. What's listed above keeps its own licence.
