@@ -142,17 +142,19 @@ struct ReferencesSection: View {
     }
 
     private func row(_ item: Item) -> some View {
-        let mine = item.paper.flatMap { model.library.papers[$0] }, summary = item.cited.summary
+        let mine = item.paper.flatMap { model.library.papers[$0] }
+        // Yours has better details than the list it's in.
+        let summary = mine.map { ($0.title, $0.details.byline, $0.year) } ?? item.cited.summary
         return Button { if let mine { model.follow(mine.id) } else { withAnimation(.snappy(duration: 0.2)) { opened = opened == item.id ? nil : item.id } } } label: {
             Row(focused: opened == item.id) {
                 Group { if let mine { Mark(mine) } else if let number = item.cited.entry?.number { Text("\(number)").font(.system(size: 11.5)).foregroundStyle(Color.ink3) } else { Circle().fill(Color.ink3.opacity(0.5)).frame(width: 4, height: 4) } }.frame(width: 20)
-                Text(summary.title).fontWeight(mine == nil ? .regular : .medium).foregroundStyle(mine == nil ? Color.ink2 : .ink).truncationMode(.tail)
+                Text(summary.0).fontWeight(mine == nil ? .regular : .medium).foregroundStyle(mine == nil ? Color.ink2 : .ink).truncationMode(.tail)
                 Spacer(minLength: 12)
-                Text(summary.byline).foregroundStyle(Color.ink3).fixedSize()
-                Text(summary.year).foregroundStyle(Color.ink3).fixedSize()
+                Text(summary.1).foregroundStyle(Color.ink3).fixedSize()
+                Text(summary.2).foregroundStyle(Color.ink3).fixedSize()
             }
         }
-        .buttonStyle(.plain).help(item.cited.entry?.text ?? summary.title)
+        .buttonStyle(.plain).help(item.cited.entry?.text ?? summary.0)
     }
 
     /// Yours come first, and the others as they were.

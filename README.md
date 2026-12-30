@@ -1,7 +1,28 @@
 # Cairn
 
-A native Mac app for collecting, reading and citing papers. An alternative to Zotero, and a sibling of
-[Tarn](https://github.com/sebastiaan-dev/anki): local first, keyboard driven, and quiet.
+[![Tests](https://github.com/sebastiaan-dev/zotero/actions/workflows/tests.yml/badge.svg)](https://github.com/sebastiaan-dev/zotero/actions/workflows/tests.yml)
+
+A native Mac app for collecting, reading and citing papers. A modern alternative to Zotero: local first, keyboard driven, and quiet.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/reading-dark.webp">
+  <img src="docs/reading-light.webp" alt="Cairn's first page: a painted stack of stones by the sea with the paper you were reading, and below it papers you added and passages you highlighted lately.">
+</picture>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/pdf.webp" alt="A PDF with highlights in four colours. A card over the text shows which paper citation 81 is, and that it's in the library."></td>
+    <td width="50%"><img src="docs/paper.webp" alt="A paper's page with its abstract, notes with a formula, and the papers it cites."></td>
+  </tr>
+  <tr>
+    <td align="center">Click a citation to see which paper it is</td>
+    <td align="center">Everything about a paper, and what it cites</td>
+  </tr>
+</table>
+
+It's an early version, for macOS 26. There's no download yet, but [building it](#building) takes one command.
+
+## What it does
 
 - **Add** papers by link, DOI, arXiv id or title, or drop PDFs in and Cairn finds out what they are.
 - **Get the PDF** where it's free: arXiv, VLDB, CIDR, repositories and authors' pages. If a site only lets browsers in, Cairn takes you there.
@@ -26,10 +47,20 @@ Needs macOS 26 and Xcode or the Command Line Tools.
 
 ```sh
 mac/build.sh          # builds mac/build/Cairn.app
-mac/test.sh           # runs the tests
+mac/test.sh           # tests the library, lookups and citations
+mac/test.sh ui        # uses the app itself, in a window behind yours
 CAIRN_ZOTERO=~/Zotero CAIRN_LOOKUP=20 mac/test.sh --filter RealLibrary   # checks against your own Zotero library
 CAIRN_DATA=/tmp/try mac/build/Cairn.app/Contents/MacOS/Cairn             # runs with a library of its own
 ```
+
+## Tests
+
+GitHub runs these for every push:
+
+- `mac/test.sh` tests everything without an interface. `CAIRN_ONLINE=1` also asks the real services, which GitHub doesn't.
+- `mac/test.sh ui` clicks and types in the app: adding, reading, marking, following, merging, searching. It never touches your
+  library, settings, mouse or keyboard, and gets saved answers instead of the internet. Pictures of what failed are in `mac/build/ui`.
+- `node browser/test.mjs chrome`, or `firefox`, presses the browser button in the real browser. Run `mac/build.sh test` first.
 
 ## The browser button
 
@@ -55,4 +86,6 @@ npx web-ext sign --source-dir "mac/build/Cairn.app/Contents/Resources/Browser/Ca
 
 Citations are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) by Frank Bennett (CPAL or AGPL), in styles from
 the [Citation Style Language](https://citationstyles.org) project (CC BY-SA 3.0). The typeface is Figtree (OFL).
+The papers in the pictures are [Bullion](https://arxiv.org/abs/2404.08901) by Liao et al. and
+[Mamba](https://arxiv.org/abs/2312.00752) by Gu and Dao, both CC BY 4.0.
 Paper details come from Crossref, DataCite, arXiv, Semantic Scholar and OpenAlex.

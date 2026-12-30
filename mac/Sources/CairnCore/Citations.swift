@@ -60,11 +60,11 @@ public struct Citation: Hashable, Sendable {
     public var title = "", authors = "", year = ""
 
     public init(_ text: String) {
-        year = text.matches(of: /\b(?:19|20)\d\d\b/).map { String($0.0) }.last { Int($0)! <= 2100 } ?? ""
+        year = Self.year(in: text)
         // IEEE puts titles in quotes.
         if let quoted = text.firstMatch(of: /[“"]([^”"]{8,}?)[,.]?[”"]/) {
             (title, authors) = (String(quoted.1), String(text[..<quoted.range.lowerBound]))
-        } else if let dated = text.firstMatch(of: /[\s(\[]((?:19|20)\d\d|n\.d\.)[a-z]?(?:[)\]][.,:]?|[.:])\s+(\S.{6,})$/), text.distance(from: text.startIndex, to: dated.range.lowerBound) > 3 || text.first == "(" {
+        } else if let dated = text.firstMatch(of: /[\s(\[]((?:19|20)\d\d|n\.d\.)[a-z]?(?:[)\]][.,:]?|[.:])\s+(\S.{6,})$/), text.distance(from: text.startIndex, to: dated.range.lowerBound) > 3 || text.first == "(", !dated.2.hasPrefix("pp. "), !dated.2.hasPrefix("p. "), dated.2.count(where: \.isLetter) > 5 {
             // ACM and APA put the year between the authors and the title.
             if dated.1.first != "n" { year = String(dated.1) }
             (title, authors) = (Self.sentences(String(dated.2)).first ?? "", String(text[..<dated.range.lowerBound]))
@@ -76,6 +76,14 @@ public struct Citation: Hashable, Sendable {
         // Only an address, so there's no title to speak of.
         if title.contains("://") || title.hasPrefix("www.") || title.count < 4 { title = "" }
         authors = Self.byline(authors)
+    }
+
+    /// The last one that isn't a page, as in "33 (2020), pp. 1877–1901".
+    private static func year(in text: String) -> String {
+        text.matches(of: /\b(?:19|20)\d\d\b/).last { match in
+            let before = text[..<match.range.lowerBound], after = text[match.range.upperBound...]
+            return !"-–:".contains(after.first ?? " ") && !"-–:".contains(before.last ?? " ") && !before.hasSuffix("pp. ") && !before.hasSuffix("p. ")
+        }.map { String($0.0) } ?? ""
     }
 
     /// Full stops after initials and abbreviations don't end a sentence.

@@ -27,6 +27,8 @@ import Testing
     #expect(read("T. Kraska, A. Beutel, and E. H. Chi. The case for learned index structures. In SIGMOD, Houston, TX, USA, June 10-15, 2018, pages 489–504.") == ["The case for learned index structures", "Kraska et al.", "2018"])
     #expect(read("L. Zhou, A. Jain, and J. Zou, “Benchmark of dnn model search at deployment time,” in SSDBM, 2022.") == ["Benchmark of dnn model search at deployment time", "Zhou et al.", "2022"])
     #expect(read("Katrinis K, Syrivelis D, et al. (2016) Rack-scale disaggregated cloud data centers: The dredbox project vision. In: DATE") == ["Rack-scale disaggregated cloud data centers: The dredbox project vision", "Katrinis et al.", "2016"])
+    // Pages can look like years.
+    #expect(read("Tom Brown et al. Language Models are Few-shot Learners. In: Advances in Neural Information Processing Systems 33 (2020), pp. 1877–1901.") == ["Language Models are Few-shot Learners", "Brown et al.", "2020"])
     #expect(read("Apache Software Foundation. 2025. Apache Parquet Java. https://github.com/apache/parquet-java") == ["Apache Parquet Java", "Apache Software Foundation", "2025"])
 }
 
